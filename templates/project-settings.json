@@ -1,0 +1,9 @@
+{
+  "extraKnownMarketplaces": {
+    "gandalf": { "source": { "source": "github", "repo": "ruh-inon/gandalf" } }
+  },
+  "enabledPlugins": {
+    "gandalf@gandalf": true,
+    "superpowers@gandalf": true
+  }
+}

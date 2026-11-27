@@ -1,0 +1,11 @@
+Gandalf includes material adapted from these MIT-licensed projects:
+
+- obra/superpowers, Copyright (c) 2025 Jesse Vincent
+  https://github.com/obra/superpowers
+  (installed alongside Gandalf as a separate plugin; not copied)
+
+- mattpocock/skills, Copyright (c) 2026 Matt Pocock
+  https://github.com/mattpocock/skills
+  skills/grill is adapted from `grilling`; skills/code-review borrows the
+  standards + spec two-axis idea and the code-smell baseline from `code-review`;
+  skills/tickets borrows the handoff idea from `handoff`.

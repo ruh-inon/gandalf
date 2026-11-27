@@ -1,0 +1,55 @@
+---
+name: code-review
+description: Review a diff or PR on four axes in parallel - standards and patterns, spec and implementation gaps, security, and tests - with verified findings ranked by severity. Has a coaching mode for reviewing a teammate's PR. Use before merging any change or when asked to review a branch or PR.
+phase: review
+---
+
+# Code review
+
+Two-axis idea and smell baseline adapted from mattpocock/skills `code-review` (MIT).
+
+## 1. Pin the diff
+
+Get the base from the user or the PR (default: merge-base with the main branch). Run `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`. Stop early if the ref is bad or the diff is empty. Read changed files in full around each hunk.
+
+## 2. Find the sources
+
+- **Spec:** a spec, ticket or ADR linked from the PR, commit messages or branch name, else `docs/specs/`. If none, say "no spec" and skip that axis.
+- **Standards:** `docs/standards.md`, `CLAUDE.md`, `CONTRIBUTING.md`, and lint config (skip what tooling already enforces).
+
+## 3. Dispatch in parallel
+
+One message, several Agent calls, each with the diff range, the changed file list and its sources:
+
+| Agent | Axis |
+|---|---|
+| `gandalf:standards-reviewer` | Follows docs/standards.md, patterns, layering, naming, error handling; code smells as judgement calls |
+| `gandalf:spec-reviewer` | Every AC implemented and tested; nothing extra or missing (implementation gaps) |
+| `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
+| `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |
+
+Also check yourself, by blast radius: data integrity and migrations, transactions mixed with remote calls, concurrency, resource leaks, performance (N+1 queries, unbounded loops or results), API backwards compatibility, observability of new failure paths.
+
+## 4. Verify and report
+
+Verify every agent finding against the code; drop what you can't state as "this input -> this wrong outcome". Then report:
+
+- **Verdict:** ready to merge, merge after fixes, or needs rework.
+- **Blocking** (correctness, security, data loss, contract break), then **Should fix**, then **Nits**. Each with file:line and a concrete fix.
+- **Gaps:** ACs not met or untested.
+- **What's good:** one or two lines, sincerely.
+
+## Coaching mode (a teammate's PR)
+
+When the author is someone else, keep the same findings but:
+- Separate **blocking** from **teachable**; explain the why behind each teachable point and link the standard or an example.
+- Ask questions where intent is unclear instead of asserting.
+- Match depth to their level if known (more explanation for juniors, more trade-off discussion for staff).
+- Draft the comments; never post them to GitHub unless the user asks.
+
+## Rules
+
+- Never approve or merge. That's the user's call.
+- Don't rewrite the author's code in the review; propose the change.
+
+Next: fix blocking items; `superpowers:receiving-code-review` when acting on feedback; `gandalf:deploy-check` before release.

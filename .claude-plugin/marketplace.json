@@ -1,0 +1,18 @@
+{
+  "name": "gandalf",
+  "description": "Gandalf engineering workflow plus the superpowers base it builds on.",
+  "owner": { "name": "Ruhul" },
+  "plugins": [
+    {
+      "name": "gandalf",
+      "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, updates.",
+      "version": "0.1.0",
+      "source": "./"
+    },
+    {
+      "name": "superpowers",
+      "description": "obra/superpowers: brainstorming, plans, TDD, subagent-driven development, debugging, verification, code review, branch finishing.",
+      "source": { "source": "github", "repo": "obra/superpowers" }
+    }
+  ]
+}

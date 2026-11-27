@@ -1,0 +1,13 @@
+{
+  "name": "gandalf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gandalf engineering workflow plugin for Claude Code",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "index": "node scripts/build-skills-index.js",
+    "check": "node scripts/build-skills-index.js --check && node --test tests/*.test.js"
+  }
+}

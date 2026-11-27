@@ -1,0 +1,33 @@
+---
+name: deploy-check
+description: Pre-deployment readiness check - gates green, migrations safe and ordered, config and secrets present, feature flags, backwards compatibility, observability, rollout and rollback plan, comms. Produces a go/no-go with evidence. Use before any release or production deploy.
+phase: ship
+---
+
+# Deploy check
+
+Output: a go / no-go checklist with evidence. Save to `docs/runbooks/releases/YYYY-MM-DD-<slug>.md` if the user wants a record.
+
+## Check each, with evidence
+
+1. **Build and gates:** CI green on the exact commit being deployed; quote the run. No skipped or disabled tests.
+2. **Review:** `gandalf:code-review` done; Critical and High security findings closed.
+3. **Database:** migrations are backwards compatible with the running version (expand, then migrate, then contract). Locking risk on large tables checked. Ordered correctly relative to code. Rollback or forward-fix path written.
+4. **Contracts:** API and event changes are additive, or consumers are updated first. Versioning respected.
+5. **Config and secrets:** every new setting exists in each target environment; secrets are in the secret store, never in the repo or image.
+6. **Feature flags:** risky behaviour behind a flag, default off, with an owner and a removal date.
+7. **Observability:** new failure paths log with context; metrics and alerts exist for the new behaviour; dashboards updated. Know what "healthy" looks like after deploy.
+8. **Rollout:** strategy (canary, percentage, blue-green), who watches, for how long, and the stop signal.
+9. **Rollback:** exact steps, tested or at least dry-run; data implications of rolling back.
+10. **Runbook and comms:** on-call knows; QA sign-off; PM, PO and support informed of user-visible changes (`gandalf:update`).
+
+## Output
+
+- **Go**, **Go with conditions** (list them), or **No-go** (list blockers).
+- Anything you couldn't verify, stated plainly.
+
+## Rules
+
+- Never run a deploy, migration or infrastructure apply yourself unless the user explicitly asks; this skill checks readiness.
+
+Next: deploy; then `superpowers:finishing-a-development-branch`.
