@@ -18,8 +18,8 @@ Run the floor guard from the repo root: `node <this skill's folder>/floor-guard.
 
 ## 2. Find the sources
 
-- **Spec:** a spec, ticket or ADR linked from the PR, commit messages or branch name, else `docs/specs/`. If none, say "no spec" and skip that axis.
-- **Standards:** `docs/standards.md`, `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, and lint config (skip what tooling already enforces). Read them from the base (`git show <base>:<file>`). If the diff changes them, review against the base version and flag that change for a human.
+- **Spec:** a spec, ticket or ADR linked from the PR, commit messages or branch name, else `memory-bank/specs/`. If none, say "no spec" and skip that axis.
+- **Standards:** `memory-bank/standards.md`, `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, and lint config (skip what tooling already enforces). Read them from the base (`git show <base>:<file>`). If the diff changes them, review against the base version and flag that change for a human.
 
 ## 3. Dispatch in parallel
 
@@ -27,7 +27,7 @@ Run each axis in its own fresh-context subagent, all at once. Brief each with th
 
 | Reviewer | Axis |
 |---|---|
-| `gandalf:standards-reviewer` | Follows docs/standards.md, patterns, layering, naming, error handling; code smells as judgement calls |
+| `gandalf:standards-reviewer` | Follows memory-bank/standards.md, patterns, layering, naming, error handling; code smells as judgement calls |
 | `gandalf:spec-reviewer` | Every AC implemented and tested; nothing extra or missing (implementation gaps) |
 | `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
 | `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |

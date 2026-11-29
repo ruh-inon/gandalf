@@ -32,24 +32,26 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 
 ## Where things live in a project
 
-`gandalf:setup-project` creates this once per repo. Every skill reads and writes here:
+Every skill reads and writes the project's memory bank. `gandalf:memory` creates it once the user says yes, keeps the tables current and archives finished work:
 
 ```
-docs/
+memory-bank/
+  now.md            # read first: focus, in flight, blocked, next (40 lines max)
   standards.md      # coding standards, patterns, layering rules (the source for standards checks)
-  specs/            # one spec per feature: YYYY-MM-DD-<slug>.md
-  design/           # design notes
-  adr/              # NNNN-<slug>.md, append-only
-  plans/            # implementation plans (superpowers writes here too)
-  tickets/          # T-NNNN-<slug>.md
-  qa/               # test plans and bug reports
+  decisions.md      # D-001... every decision; big ones link an ADR
+  todo.md           # T-001... features, change requests, tweaks
+  patches.md        # P-001... hotfixes, bugs, follow-ups, debt
+  done.md           # finished in the last 14 days
+  specs/ design/ adr/ plans/ tickets/ qa/   # docs for open work
   runbooks/         # deploy, rollback, operations
+  archive/          # finished rows by month, and their docs
 ```
 
-If `docs/` is missing, offer `gandalf:setup-project` once, then continue with sensible defaults.
+If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`) once. Don't create it yourself: the user says yes first, and picks whether it's committed or kept out of git. Until then, hand docs over in the chat.
 
 ## Rules for every phase
 
-- Read the project's `AGENTS.md` (or `CLAUDE.md`) and `docs/standards.md` before writing code or reviewing.
+- Read the project's `AGENTS.md` (or `CLAUDE.md`) and `memory-bank/standards.md` before writing code or reviewing.
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
+- At checkpoints (a decision, work started, merged or dropped, end of session) update the bank with `gandalf:memory`.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).

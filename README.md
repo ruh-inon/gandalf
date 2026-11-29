@@ -42,7 +42,7 @@ Then install superpowers from the official Codex marketplace (`/plugins`, search
 
 ### Then, inside a project repo
 
-Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-project` in Cursor, `$gandalf:setup-project` in Codex). It creates `docs/` (specs, design, adr, plans, tickets, qa, runbooks), drafts `docs/standards.md` from the real code, writes a short Gandalf block to `AGENTS.md` (and an `@AGENTS.md` line in `CLAUDE.md` if the repo has one, since Claude Code skips `AGENTS.md` then), and can add `.claude/settings.json` so Claude Code teammates get Gandalf automatically. Teammates need read access to this repo.
+Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-project` in Cursor, `$gandalf:setup-project` in Codex). It asks before it creates the project's memory bank, `memory-bank/` (now.md, decision, to-do, patch and done tables, and the specs, ADRs, plans, tickets, QA notes and runbooks behind them), and asks whether to commit it or keep it out of git. It moves an older Gandalf `docs/` layout in, again only with a yes. It drafts `memory-bank/standards.md` from the real code, writes a short Gandalf block to `AGENTS.md` (and an `@AGENTS.md` line in `CLAUDE.md` if the repo has one, since Claude Code skips `AGENTS.md` then), and can add `.claude/settings.json` so Claude Code teammates get Gandalf automatically. Teammates need read access to this repo.
 
 ## What works where
 
@@ -90,22 +90,22 @@ hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
 rules/            gandalf.mdc: Cursor's always-on rule, generated from hooks/rules.md
 docs/adr/         decisions about Gandalf itself
 scripts/          build-skills-index.js (SKILLS.md, rules/gandalf.mdc), sync-vault.sh (copy index into Obsidian)
-tests/            structure, hook and floor-guard tests (node --test)
+tests/            structure, hook, floor-guard and memory-bank tests (node --test)
 ```
 
 ## Hooks
 
 | Hook | Blocks | Asks |
 |---|---|---|
-| `session-start` | - | Injects the short rules in `hooks/rules.md` (Claude Code, Codex; Cursor loads them as a rule) |
+| `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/now.md` when there is one (Claude Code, Codex; Cursor loads the rules as a rule, which points at `now.md`) |
 | `guard-bash` | force-push (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env` |
-| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`) |
+| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/` before the user said yes (`memory-bank-create`) |
 
 Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISABLED=push-main,env-read`.
 
 ## Floor guard
 
-`node skills/code-review/floor-guard.js [--base <ref>]` diffs the working tree (untracked files included) against the merge base and flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches (multi-line ones too), loosened coverage thresholds, lint, type or test config that got looser, and CI steps allowed to fail. Any change to a file that sets the rules (AGENTS.md, CLAUDE.md, `docs/standards.md`, CODEOWNERS, CI, agent settings) is flagged for a human reviewer. Tightening is silent. It prints the rule and file:line, never the matched text. Exit 0 clean, 1 findings, 2 couldn't run. `code-review` and `deploy-check` run it; it's one dependency-free file, so a project can copy it into CI too.
+`node skills/code-review/floor-guard.js [--base <ref>]` diffs the working tree (untracked files included) against the merge base and flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches (multi-line ones too), loosened coverage thresholds, lint, type or test config that got looser, and CI steps allowed to fail. Any change to a file that sets the rules (AGENTS.md, CLAUDE.md, `memory-bank/standards.md`, CODEOWNERS, CI, agent settings) is flagged for a human reviewer. Tightening is silent. It prints the rule and file:line, never the matched text. Exit 0 clean, 1 findings, 2 couldn't run. `code-review` and `deploy-check` run it; it's one dependency-free file, so a project can copy it into CI too.
 
 ## Updating
 

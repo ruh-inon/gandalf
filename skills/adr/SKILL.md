@@ -1,12 +1,12 @@
 ---
 name: adr
-description: Record an architecture decision as an append-only ADR in docs/adr/ (context, options, decision, consequences). Supersede, never edit an accepted ADR. Use only when a decision is hard to reverse, would surprise a future reader, and came from a real trade-off.
+description: Record an architecture decision as an append-only ADR in memory-bank/adr/ (context, options, decision, consequences). Supersede, never edit an accepted ADR. Use only when a decision is hard to reverse, would surprise a future reader, and came from a real trade-off.
 phase: design
 ---
 
 # Architecture Decision Record
 
-Output: `docs/adr/NNNN-<slug>.md` from `adr-template.md` next to this file. Use the repo's existing ADR folder and format if it has one.
+Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this file, plus a `decisions.md` row that links it (`gandalf:memory`). If the repo keeps ADRs elsewhere in its own format, write there and link that file from the row.
 
 ## Steps
 
@@ -18,7 +18,7 @@ Output: `docs/adr/NNNN-<slug>.md` from `adr-template.md` next to this file. Use 
    - Consequences: what gets easier, what gets harder, what we now must do (migrations, runbooks, monitoring).
    - Status: `Proposed`, until the user accepts it.
 3. **Link both ways.** The ADR links its spec and design; add the ADR link to them.
-4. **Superseding:** never edit an accepted ADR's decision. Write a new ADR, set the old one's status to `Superseded by NNNN`, and link both ways.
+4. **Superseding:** never edit an accepted ADR's decision. Write a new ADR, set the old one's status to `Superseded by NNNN`, and link both ways. Mark the old decision row `superseded` with the new ID in `Why`.
 
 ## Rules
 

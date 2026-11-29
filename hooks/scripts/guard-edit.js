@@ -18,7 +18,14 @@ const RULES = {
   secret: { id: 'secret-in-content', decision: 'deny' },
   lintConfig: { id: 'lint-config', decision: 'ask', fallback: 'warn' },
   weakened: { id: 'weakened-check', decision: 'ask', fallback: 'warn' },
+  newBank: { id: 'memory-bank-create', decision: 'ask', fallback: 'deny' },
 };
+
+// True when this edit would create the project's memory-bank/ folder: the user decides that, not the agent.
+function createsBank(dir, full) {
+  const rel = path.relative(dir, full).split(path.sep);
+  return rel.length > 1 && rel[0] === 'memory-bank' && !fs.existsSync(path.join(dir, 'memory-bank'));
+}
 
 // Shared with floor-guard so the hook and the review agree on what counts.
 const floorGuard = () => require(path.join(__dirname, '..', '..', 'skills', 'code-review', 'floor-guard.js'));
@@ -60,7 +67,11 @@ safe(() => {
     if (!disabled('lint-config') && floorGuard().LINT_CONFIG.test(base)) {
       hits.push({ rule: RULES.lintConfig, reason: `Changing lint config (${base}). Confirm this isn't weakening a check to get green.` });
     }
-    const marker = !disabled('weakened-check') && weakened(text, old, path.resolve(dir, file || ''));
+    const full = path.resolve(dir, file || '');
+    if (!disabled('memory-bank-create') && file && createsBank(dir, full)) {
+      hits.push({ rule: RULES.newBank, reason: 'This edit would create memory-bank/. Ask the user first (the memory skill asks whether to create it and whether to commit it or keep it out of git).' });
+    }
+    const marker = !disabled('weakened-check') && weakened(text, old, full);
     if (marker) {
       hits.push({ rule: RULES.weakened, reason: `This edit to ${base} adds a check silencer or test skip (${marker}). Confirm it's needed and leave the reason next to it.` });
     }

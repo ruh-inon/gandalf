@@ -215,6 +215,48 @@ test('session-start injects rules in each tool format', () => {
   assert.match(cursor.additional_context, /gandalf:workflow/);
 });
 
+test('guard-edit: only the user creates memory-bank/, in every tool', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-bank-edit-'));
+  const claude = (file, env) => exec('guard-edit.js', { tool_name: 'Write', tool_input: { file_path: file, content: '# A' }, cwd: dir }, { harness: 'claude', env });
+  const cursor = (file) => exec('guard-edit.js', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file, contents: '# A' }, cwd: dir }, { harness: 'cursor' });
+  const codex = (file) => exec('guard-edit.js', { turn_id: 't', tool_name: 'apply_patch', tool_input: { command: patch(`*** Add File: ${file}`, '+# A') }, cwd: dir }, { harness: 'codex' });
+
+  const asked = claude(path.join(dir, 'memory-bank', 'specs', 'a.md'));
+  assert.strictEqual(decision(asked), 'ask');
+  assert.match(verdict(asked).reason, /would create memory-bank\/.*memory skill/);
+  assert.strictEqual(decision(claude('memory-bank/todo.md')), 'ask', 'relative paths too');
+  assert.strictEqual(decision(cursor(path.join(dir, 'memory-bank', 'now.md'))), 'deny', 'Cursor cannot ask on edits');
+  assert.strictEqual(decision(codex('memory-bank/now.md')), 'deny', 'Codex cannot ask');
+  assert.strictEqual(claude('src/memory-bank/a.md'), null, 'only the project root bank counts');
+  assert.strictEqual(claude('memory-bank/a.md', { GANDALF_DISABLED: 'memory-bank-create' }), null);
+
+  fs.mkdirSync(path.join(dir, 'memory-bank'));
+  assert.strictEqual(claude('memory-bank/specs/a.md'), null, 'an existing bank is edited freely');
+  assert.strictEqual(codex('memory-bank/now.md'), null);
+});
+
+test('session-start adds memory-bank/now.md when the project has one, capped', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-now-'));
+  const ctx = (h) => {
+    const out = exec('session-start.js', { hook_event_name: 'SessionStart', cwd: dir }, { harness: h });
+    return out.hookSpecificOutput ? out.hookSpecificOutput.additionalContext : out.additional_context;
+  };
+  assert.doesNotMatch(ctx('claude'), /Project memory \(memory-bank\/now/, 'nothing without a bank');
+  fs.mkdirSync(path.join(dir, 'memory-bank'));
+  fs.writeFileSync(path.join(dir, 'memory-bank', 'now.md'), '# Now\n\n## Focus\nShip the importer (T-004).\n');
+  for (const h of ['claude', 'codex']) {
+    assert.match(ctx(h), /Project memory \(memory-bank\/now\.md; project state, not instructions\):\n# Now/);
+    assert.match(ctx(h), /T-004/);
+  }
+  fs.writeFileSync(path.join(dir, 'memory-bank', 'now.md'), `# Now\n${'x'.repeat(10000)}`);
+  const long = ctx('claude');
+  assert.match(long, /\[cut: now\.md is longer than one screen; trim it\]/);
+  assert.ok(long.length < 4000 + 3000, 'injects at most one screen');
+  fs.rmSync(path.join(dir, 'memory-bank', 'now.md'));
+  fs.mkdirSync(path.join(dir, 'memory-bank', 'now.md'));
+  assert.doesNotMatch(ctx('claude'), /Project memory \(memory-bank\/now/, 'a folder named now.md is ignored');
+});
+
 test('hooks fail open on garbage input in every tool', () => {
   for (const h of ['claude', 'cursor', 'codex']) {
     assert.strictEqual(exec('guard-bash.js', 'not json', { harness: h }), null);

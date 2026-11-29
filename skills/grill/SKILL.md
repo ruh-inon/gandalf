@@ -13,7 +13,7 @@ Interview the user until you reach a shared understanding. Map the work as a **d
 ## How
 
 1. **Find facts yourself.** Read the code, docs, ADRs and specs before asking. Never ask the user for something you can look up; dispatch a subagent for anything slow and keep asking the questions that don't depend on it.
-   When an answer contradicts the code, an ADR or `docs/standards.md`, say so with the file and ask which is right. Don't silently pick one.
+   When an answer contradicts the code, an ADR or `memory-bank/standards.md`, say so with the file and ask which is right. Don't silently pick one.
 2. **Ask in rounds.** The frontier is every decision whose prerequisites are settled. Ask the whole frontier at once, numbered, each with your recommended answer, worded so "yes" accepts it:
 
 ```

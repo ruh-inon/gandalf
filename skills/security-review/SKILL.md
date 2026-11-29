@@ -6,7 +6,7 @@ phase: review
 
 # Security review
 
-Pick the mode from the request: **threat-model** for a design or a new flow, **audit** for code. Read `docs/standards.md` for the project's security rules first.
+Pick the mode from the request: **threat-model** for a design or a new flow, **audit** for code. Read `memory-bank/standards.md` for the project's security rules first.
 
 ## Threat-model mode
 

@@ -8,6 +8,10 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 
 ### Added
 
+- Project memory bank ([ADR 0002](docs/adr/0002-memory-bank-replaces-docs.md)): `memory-bank/` replaces `docs/` for everything Gandalf writes. `now.md` plus decision, to-do, patch and done tables with fixed columns and D-/T-/P- IDs, the docs for open work, and a monthly `archive/`. New `memory` skill and dependency-free `memory-bank.js` (`init`, `next`, `check`, `archive`, `migrate`). Finished rows move to `done.md`, then to `archive/` after 14 days with the docs only they use, and links are fixed as files move.
+- The bank is only created, migrated into, or added to `.gitignore` with the user's explicit yes. The script refuses without `--git commit|ignore`, records the choice as `D-001`, and needs a second yes (`--untrack`) before tracked docs move into an ignored bank.
+- `memory-bank-create` hook rule: an edit that would create `memory-bank/` asks first (blocked in Cursor and Codex, which can't ask on edits).
+- `session-start` adds the project's `memory-bank/now.md` (capped at one screen) to Claude Code and Codex sessions.
 - Cursor and Codex support: `.cursor-plugin/` and `.codex-plugin/` manifests, `.agents/plugins/marketplace.json`, `hooks/hooks-cursor.json`, `hooks/hooks-codex.json`, and `agents/openai.yaml` for user-invoked skills.
 - One hook engine for all three tools. Each rule declares what an `ask` becomes where the tool can't ask. In Codex a non-blocking rule shows a warning to you and the agent.
 - `rules/gandalf.mdc`: Cursor loads the always-on rules as a plugin rule, generated from `hooks/rules.md`.
@@ -22,6 +26,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 
 ### Changed
 
+- Every skill reads and writes `memory-bank/` instead of `docs/`. `scope`, `adr`, `design`, `tickets` and `qa-fix` add their row to the matching table; ticket files are named by their to-do ID (`T-NNN`). `setup-project` asks before creating the bank and moves an older `docs/` layout in on request, leaving product docs alone. `floor-guard` treats `memory-bank/standards.md` as a rule file.
 - Templates moved into the skill that uses them; skill text no longer names `${CLAUDE_PLUGIN_ROOT}`.
 - `setup-project` writes the Gandalf block to `AGENTS.md`, adds `@AGENTS.md` to an existing `CLAUDE.md` (Claude Code skips `AGENTS.md` when there is one), and moves an older block out of `CLAUDE.md`.
 - `code-review` reads the standards from the base branch, so a diff can't loosen the rules it's judged by, and merges duplicate findings across reviewers. `deploy-check` wants the review on the exact commit being deployed. Both borrowed from Claude Ship.

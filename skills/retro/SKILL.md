@@ -25,7 +25,7 @@ A class is one kind of mistake: "called the database from a controller", "edited
 2. **Types.** Make the bad state impossible to write.
 3. **A check whose error names the fix:** a lint rule, a pre-commit hook, a CI job or a Gandalf hook rule. Read the repo's existing check command first; a check that exists but isn't wired or is broken is the finding. If the pattern is already common, fail only on new cases.
 4. **A test** that fails on the real past mistake.
-5. **Words, last, and only for judgement calls:** a rule in `docs/standards.md`, which the reviewer enforces (the implementer is under the most context pressure), or a pointer in `AGENTS.md`. Keep `AGENTS.md` to navigation pointers; every line costs context in every session.
+5. **Words, last, and only for judgement calls:** a rule in `memory-bank/standards.md`, which the reviewer enforces (the implementer is under the most context pressure), or a pointer in `AGENTS.md`. Keep `AGENTS.md` to navigation pointers; every line costs context in every session.
 
 Also look for:
 - **Navigation:** the agent took long to find something. Add a pointer.
