@@ -21,7 +21,7 @@ Output: `docs/design/YYYY-MM-DD-<slug>.md` from `design-template.md` next to thi
    - what it makes easy or hard later, and how reversible it is.
 4. **Recommend one.** Give the one or two reasons that actually decide it, and what you give up.
 5. **Specify enough to plan:** components and boundaries, interfaces and contracts (additive where possible), data model and migration path, observability (logs, metrics, alerts), rollout and rollback.
-6. **Flag what needs an ADR** (costly to reverse, cross-team, or sets a precedent) and what needs `gandalf:security-review` in threat-model mode.
+6. **Flag what needs an ADR** (hard to reverse, surprising without context, and a real trade-off; all three) and what needs `gandalf:security-review` in threat-model mode.
 
 ## Rules
 

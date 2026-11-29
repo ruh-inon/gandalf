@@ -27,6 +27,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
 - `security-review` ranks evidence before reporting.
+- `grill` calls out answers that contradict the code, an ADR or the standards. `adr` and `design` share one test for when an ADR is worth writing: hard to reverse, surprising without context, and a real trade-off (from mattpocock/skills `domain-modeling`).
 
 ### Fixed
 

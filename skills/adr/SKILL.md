@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Record an architecture decision as an append-only ADR in docs/adr/ (context, options, decision, consequences). Supersede, never edit an accepted ADR. Use when a decision is costly to reverse, cross-team, or sets a precedent.
+description: Record an architecture decision as an append-only ADR in docs/adr/ (context, options, decision, consequences). Supersede, never edit an accepted ADR. Use only when a decision is hard to reverse, would surprise a future reader, and came from a real trade-off.
 phase: design
 ---
 
@@ -22,6 +22,7 @@ Output: `docs/adr/NNNN-<slug>.md` from `adr-template.md` next to this file. Use 
 
 ## Rules
 
+- **Write one only when all three hold:** hard to reverse (changing it later costs real work), surprising without context (a future reader would ask "why this way?"), and a real trade-off (there were genuine alternatives). Miss one and a line in the design note is enough. This test is from mattpocock/skills `domain-modeling` (MIT).
 - One decision per ADR.
 - An ADR records a decision made, not a wish. If it isn't decided, it belongs in the design note.
 
