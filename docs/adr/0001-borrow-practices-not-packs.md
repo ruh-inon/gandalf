@@ -1,6 +1,6 @@
 # 0001. Borrow practices, not skill packs
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Links: [v0.2 decision doc](https://claude.ai/artifact/TLCub6LGz3m7zXoSZSC9Q6)
 

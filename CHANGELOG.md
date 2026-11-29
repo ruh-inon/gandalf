@@ -9,10 +9,11 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 ### Added
 
 - Cursor and Codex support: `.cursor-plugin/` and `.codex-plugin/` manifests, `.agents/plugins/marketplace.json`, `hooks/hooks-cursor.json`, `hooks/hooks-codex.json`, and `agents/openai.yaml` for user-invoked skills.
-- One hook engine for all three tools. Each rule declares what an `ask` becomes where the tool can't ask.
+- One hook engine for all three tools. Each rule declares what an `ask` becomes where the tool can't ask. In Codex a non-blocking rule shows a warning to you and the agent.
+- `rules/gandalf.mdc`: Cursor loads the always-on rules as a plugin rule, generated from `hooks/rules.md`.
 - `retro` skill (phase `learn`): turn repeated agent mistakes into checks.
 - `weakened-check` hook rule: ask before an edit adds a check silencer or test skip.
-- `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar. `code-review` and `deploy-check` run it.
+- `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds and looser lint, type or test config). `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.
 - Definition of Done section in the standards template; `deploy-check` holds releases to it.
 - Two always-on rules: check official docs for new framework versions, and rank evidence.
@@ -21,9 +22,16 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 ### Changed
 
 - Templates moved into the skill that uses them; skill text no longer names `${CLAUDE_PLUGIN_ROOT}`.
-- `setup-project` writes the Gandalf block to `AGENTS.md` and imports it from `CLAUDE.md`.
+- `setup-project` writes the Gandalf block to `AGENTS.md`, adds `@AGENTS.md` to an existing `CLAUDE.md` (Claude Code skips `AGENTS.md` when there is one), and moves an older block out of `CLAUDE.md`.
+- When several hook rules match, the strictest decision wins, and every reason is shown.
+- `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
 - `security-review` ranks evidence before reporting.
+
+### Fixed
+
+- An edit to a `.env` file that holds a secret now blocks instead of asking.
+- `guard-edit` never reads a FIFO or device file, so it can't hang the tool.
 
 ## [0.1.0] - 2026-11-27
 
