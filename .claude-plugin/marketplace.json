@@ -5,8 +5,8 @@
   "plugins": [
     {
       "name": "gandalf",
-      "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, updates.",
-      "version": "0.1.0",
+      "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
+      "version": "0.2.0",
       "source": "./"
     },
     {

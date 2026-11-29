@@ -1,17 +1,20 @@
 # Gandalf
 
-A lean engineering workflow for Claude Code that any project can plug in. It covers the whole path from a fuzzy ask to a safe deploy: scoping, grilling, design and ADRs, tickets, building, security, code review, implementation-gap and standards checks, QA, deploy readiness, and stakeholder updates.
+A lean engineering workflow that any project can plug in, in **Claude Code, Cursor and Codex**. It covers the whole path from a fuzzy ask to a safe deploy: scoping, grilling, design and ADRs, tickets, building, security, code review, implementation-gap and standards checks, QA, deploy readiness, retros and stakeholder updates.
 
-Gandalf is built **on top of [obra/superpowers](https://github.com/obra/superpowers)**, which handles the core build loop (brainstorming, plans, TDD, subagent-driven development, debugging, verification). Gandalf adds what a principal engineer and their team need around it, and nothing that superpowers already does well.
+Gandalf is built **on top of [obra/superpowers](https://github.com/obra/superpowers)**, which handles the core build loop (brainstorming, plans, TDD, subagent-driven development, debugging, verification). Gandalf adds what a principal engineer and their team need around it, and nothing that superpowers already does well. It borrows practices, not packs, from addyosmani/agent-skills, mattpocock/skills and cursor/plugins pstack; see [ADR 0001](docs/adr/0001-borrow-practices-not-packs.md).
 
 | | |
 |---|---|
-| Skills | 15 Gandalf + 12 superpowers used by the workflow |
+| Skills | 16 Gandalf + 12 superpowers used by the workflow |
 | Agents | 5 read-only reviewers and advisors |
-| Hooks | 3 Node scripts, no dependencies, fail-open |
+| Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
+| Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
 | Index | [`SKILLS.md`](SKILLS.md): every skill, when to use it, in workflow order |
 
 ## Install
+
+### Claude Code
 
 ```bash
 # once per machine
@@ -20,13 +23,35 @@ claude plugin install superpowers@gandalf
 claude plugin install gandalf@gandalf
 ```
 
-Then, inside a project repo:
+### Cursor
 
-```text
-/gandalf:setup-project
+- **Team (recommended):** an admin opens Dashboard → Plugins & MCPs → Team Marketplaces → Add Marketplace → Import from Repo, and adds `https://github.com/ruh-inon/gandalf`. Set Gandalf to **Default On** or **Required**, and turn on Auto Refresh. The Teams plan allows one team marketplace.
+- **Just you:** `git clone git@github.com:ruh-inon/gandalf.git ~/.cursor/plugins/local/gandalf`, then run **Developer: Reload Window**.
+- **superpowers:** in Agent chat, `/add-plugin superpowers`.
+
+### Codex
+
+```bash
+codex plugin marketplace add git@github.com:ruh-inon/gandalf.git
+codex plugin add gandalf@gandalf
 ```
 
-That creates `docs/` (specs, design, adr, plans, tickets, qa, runbooks), drafts `docs/standards.md` from the real code, adds a short Gandalf block to the project's `CLAUDE.md`, and can add `.claude/settings.json` so teammates get Gandalf automatically when they open the repo. Teammates need read access to this repo.
+Then install superpowers from the official Codex marketplace (`/plugins`, search "superpowers"), and trust Gandalf's hooks once with `/hooks`.
+
+### Then, inside a project repo
+
+Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-project` in Cursor, `$gandalf:setup-project` in Codex). It creates `docs/` (specs, design, adr, plans, tickets, qa, runbooks), drafts `docs/standards.md` from the real code, writes a short Gandalf block to `AGENTS.md` (imported from `CLAUDE.md`), and can add `.claude/settings.json` so Claude Code teammates get Gandalf automatically. Teammates need read access to this repo.
+
+## What works where
+
+| | Claude Code | Cursor | Codex |
+|---|---|---|---|
+| Skills | `/gandalf:<skill>` | `/<skill>` | `$gandalf:<skill>` |
+| Reviewer agents | plugin agents | plugin agents (`readonly`) | the skill briefs a subagent from `agents/<name>.md` |
+| Session rules | SessionStart hook | sessionStart hook | SessionStart hook (trust once with `/hooks`) |
+| Shell guard | deny and ask | deny and ask | deny only: asks become a deny with a reason |
+| Edit guard | deny and ask | deny; asks become a note to the agent | deny; asks are dropped, floor guard catches them at review |
+| Team auto-enable | `.claude/settings.json` | team marketplace setting | each dev runs the two commands |
 
 ## The workflow
 
@@ -40,25 +65,29 @@ That creates `docs/` (specs, design, adr, plans, tickets, qa, runbooks), drafts 
 | Plan | `superpowers:writing-plans`, or `gandalf:tickets` for people |
 | Build | `superpowers:subagent-driven-development` + `superpowers:test-driven-development` |
 | Debug | `superpowers:systematic-debugging` |
-| Review | `gandalf:code-review` (standards, spec gaps, security, tests in parallel) |
+| Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise) |
 | Implementation gaps | `gandalf:gap-check` |
 | Standards and patterns | `gandalf:standards-check` |
 | QA | `gandalf:qa-test-plan`, `gandalf:qa-fix` |
 | Ship | `gandalf:deploy-check` -> `superpowers:finishing-a-development-branch` |
 | Tell people | `gandalf:update <exec|pm|po|qa|devops|ux|eng>` |
+| Learn from mistakes | `gandalf:retro` (you start it) |
 
 You can also just describe the task. Skills load from their descriptions.
 
 ## Repo layout
 
 ```
-.claude-plugin/   plugin.json, marketplace.json (lists gandalf + superpowers)
-skills/           one folder per skill, SKILL.md inside
+.claude-plugin/   Claude Code manifest + marketplace (lists gandalf + superpowers)
+.cursor-plugin/   Cursor manifest + one-plugin marketplace
+.codex-plugin/    Codex manifest
+.agents/plugins/  Codex marketplace
+skills/           one folder per skill: SKILL.md, plus its template or script
 agents/           architect, security-, standards-, spec-, test-reviewer
-hooks/            session rules + bash and edit guards
-templates/        spec, design, adr, ticket, test-plan, standards, CLAUDE.md block, project settings
+hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
+docs/adr/         decisions about Gandalf itself
 scripts/          build-skills-index.js (SKILLS.md), sync-vault.sh (copy index into Obsidian)
-tests/            structure + hook tests (node --test)
+tests/            structure, hook and floor-guard tests (node --test)
 ```
 
 ## Hooks
@@ -67,22 +96,28 @@ tests/            structure + hook tests (node --test)
 |---|---|---|
 | `session-start` | - | Injects the short rules in `hooks/rules.md` |
 | `guard-bash` | force-push (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env` |
-| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config |
+| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`) |
 
 Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISABLED=push-main,env-read`.
+
+## Floor guard
+
+`node skills/code-review/floor-guard.js [--base <ref>]` diffs the working tree (untracked files included) against the merge base and flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches, loosened thresholds and new ignore entries. Exit 0 clean, 1 findings, 2 couldn't run. `code-review` and `deploy-check` run it; it's one dependency-free file, so a project can copy it into CI too.
 
 ## Updating
 
 ```bash
-claude plugin marketplace update gandalf
-claude plugin update gandalf@gandalf
-claude plugin update superpowers@gandalf
+claude plugin marketplace update gandalf && claude plugin update gandalf@gandalf   # Claude Code
+git -C ~/.cursor/plugins/local/gandalf pull                                      # Cursor, local install
+codex plugin marketplace upgrade gandalf && codex plugin add gandalf@gandalf     # Codex
 ```
+
+Team marketplaces in Cursor refresh on their own when Auto Refresh is on.
 
 ## Working on Gandalf
 
-See [CLAUDE.md](CLAUDE.md). `npm run check` regenerates-checks `SKILLS.md` and runs the tests.
+See [CLAUDE.md](CLAUDE.md). `npm run check` checks that `SKILLS.md` is current and runs the tests.
 
 ## Credits
 
-Adapted material from obra/superpowers and mattpocock/skills (both MIT). See [NOTICE](NOTICE).
+Adapted material from obra/superpowers, mattpocock/skills, addyosmani/agent-skills and cursor/plugins pstack (all MIT). See [NOTICE](NOTICE).
