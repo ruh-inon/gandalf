@@ -224,18 +224,26 @@ test('hooks fail open on garbage input in every tool', () => {
 });
 
 test('each tool hook file calls existing scripts with its own --harness', () => {
-  const files = { 'hooks.json': 'claude', 'hooks-cursor.json': 'cursor', 'hooks-codex.json': 'codex' };
-  for (const [file, h] of Object.entries(files)) {
+  // Cursor gets its rules from rules/gandalf.mdc instead of a sessionStart hook, so it wires two.
+  // Each tool finds the plugin its own way: Claude and Codex expand a root variable, Cursor runs
+  // plugin hooks from the plugin folder, so its paths are relative.
+  const files = {
+    'hooks.json': ['claude', 3, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/'],
+    'hooks-cursor.json': ['cursor', 2, 'node ./hooks/scripts/'],
+    'hooks-codex.json': ['codex', 3, 'node "${PLUGIN_ROOT}/hooks/scripts/'],
+  };
+  for (const [file, [h, n, prefix]] of Object.entries(files)) {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', file)));
     const commands = [];
     for (const groups of Object.values(cfg.hooks)) {
       for (const g of groups) commands.push(...(g.hooks ? g.hooks.map((x) => x.command) : [g.command]));
     }
-    assert.strictEqual(commands.length, 3, `${file} wires session-start, guard-bash and guard-edit`);
+    assert.strictEqual(commands.length, n, `${file} wires ${n} hooks`);
     for (const c of commands) {
       const m = c.match(/hooks\/scripts\/([\w.-]+)/);
       assert.ok(m && fs.existsSync(path.join(ROOT, 'hooks/scripts', m[1])), `${file}: ${c}`);
       assert.match(c, new RegExp(`--harness ${h}$`), `${file}: ${c}`);
+      assert.ok(c.startsWith(prefix), `${file} must start with ${prefix}: ${c}`);
     }
   }
 });

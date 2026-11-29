@@ -1,14 +1,11 @@
 {
   "version": 1,
   "hooks": {
-    "sessionStart": [
-      { "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/scripts/session-start.js\" --harness cursor", "timeout": 10 }
-    ],
     "beforeShellExecution": [
-      { "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/scripts/guard-bash.js\" --harness cursor", "timeout": 10 }
+      { "command": "node ./hooks/scripts/guard-bash.js --harness cursor", "timeout": 10 }
     ],
     "preToolUse": [
-      { "matcher": "Write", "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/scripts/guard-edit.js\" --harness cursor", "timeout": 10 }
+      { "matcher": "Write", "command": "node ./hooks/scripts/guard-edit.js --harness cursor", "timeout": 10 }
     ]
   }
 }

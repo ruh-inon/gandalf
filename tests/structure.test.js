@@ -38,7 +38,7 @@ test('Cursor and Codex manifests point at real paths inside the plugin', () => {
   const codex = json('.codex-plugin/plugin.json');
   const allowed = ['name', 'displayName', 'description', 'version', 'author', 'publisher', 'homepage', 'repository', 'license', 'logo', 'keywords', 'category', 'tags', 'commands', 'agents', 'skills', 'rules', 'hooks', 'mcpServers', 'variables', 'minClientVersions'];
   for (const k of Object.keys(cursor)) assert.ok(allowed.includes(k), `Cursor rejects unknown key ${k}`);
-  for (const [tool, m, keys] of [['cursor', cursor, ['skills', 'agents', 'hooks']], ['codex', codex, ['skills', 'hooks']]]) {
+  for (const [tool, m, keys] of [['cursor', cursor, ['skills', 'agents', 'rules', 'hooks']], ['codex', codex, ['skills', 'hooks']]]) {
     assert.strictEqual(m.name, 'gandalf');
     for (const k of keys) {
       assert.match(m[k], /^\.\/(?!.*\.\.)/, `${tool} ${k} must start with ./ and stay inside the plugin`);

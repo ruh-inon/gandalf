@@ -1,5 +1,5 @@
-Gandalf engineering rules (always on; the project's CLAUDE.md wins where it differs):
-- Start unsure work with the gandalf:workflow skill; it maps the task to the right skill.
+Gandalf engineering rules (always on; the project's AGENTS.md or CLAUDE.md wins where it differs):
+- Start unsure work with the `workflow` skill (gandalf:workflow); it maps the task to the right skill.
 - Don't assume silently: state assumptions or ask. Find facts in the code yourself.
 - Plan before multi-file changes. Test first. Keep one concern per change; no drive-by edits or overengineering.
 - Follow docs/standards.md and existing patterns. Don't add a dependency without a reason.

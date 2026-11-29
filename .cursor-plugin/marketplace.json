@@ -1,8 +1,0 @@
-{
-  "name": "gandalf",
-  "owner": { "name": "Ruhul" },
-  "metadata": { "description": "Gandalf engineering workflow. Install superpowers from the official Cursor marketplace alongside it." },
-  "plugins": [
-    { "name": "gandalf", "source": "./", "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates." }
-  ]
-}
