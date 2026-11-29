@@ -19,13 +19,43 @@ function fm(file) {
 }
 const words = (f) => fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean).length;
 
-test('plugin and marketplace versions match', () => {
-  const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/plugin.json')));
-  const market = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/marketplace.json')));
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json')));
-  const entry = market.plugins.find((p) => p.name === 'gandalf');
-  assert.strictEqual(plugin.version, entry.version);
-  assert.strictEqual(plugin.version, pkg.version);
+const json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f)));
+
+test('every manifest carries the same version', () => {
+  const version = json('package.json').version;
+  const found = {
+    '.claude-plugin/plugin.json': json('.claude-plugin/plugin.json').version,
+    '.claude-plugin/marketplace.json': json('.claude-plugin/marketplace.json').plugins.find((p) => p.name === 'gandalf').version,
+    '.cursor-plugin/plugin.json': json('.cursor-plugin/plugin.json').version,
+    '.codex-plugin/plugin.json': json('.codex-plugin/plugin.json').version,
+    '.agents/plugins/marketplace.json': json('.agents/plugins/marketplace.json').plugins.find((p) => p.name === 'gandalf').version,
+  };
+  for (const [file, v] of Object.entries(found)) assert.strictEqual(v, version, `${file} has ${v}, package.json has ${version}`);
+});
+
+test('Cursor and Codex manifests point at real paths inside the plugin', () => {
+  const cursor = json('.cursor-plugin/plugin.json');
+  const codex = json('.codex-plugin/plugin.json');
+  const allowed = ['name', 'displayName', 'description', 'version', 'author', 'publisher', 'homepage', 'repository', 'license', 'logo', 'keywords', 'category', 'tags', 'commands', 'agents', 'skills', 'rules', 'hooks', 'mcpServers', 'variables', 'minClientVersions'];
+  for (const k of Object.keys(cursor)) assert.ok(allowed.includes(k), `Cursor rejects unknown key ${k}`);
+  for (const [tool, m, keys] of [['cursor', cursor, ['skills', 'agents', 'hooks']], ['codex', codex, ['skills', 'hooks']]]) {
+    assert.strictEqual(m.name, 'gandalf');
+    for (const k of keys) {
+      assert.match(m[k], /^\.\/(?!.*\.\.)/, `${tool} ${k} must start with ./ and stay inside the plugin`);
+      assert.ok(fs.existsSync(path.join(ROOT, m[k])), `${tool} ${k}: ${m[k]} missing`);
+    }
+  }
+  assert.strictEqual(cursor.hooks, './hooks/hooks-cursor.json');
+  assert.strictEqual(codex.hooks, './hooks/hooks-codex.json', 'without it Codex would load the Claude hooks.json');
+});
+
+test('user-invoked skills are user-invoked in every tool', () => {
+  for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
+    const manual = fm(path.join(ROOT, 'skills', dir, 'SKILL.md'))['disable-model-invocation'] === 'true';
+    const yaml = path.join(ROOT, 'skills', dir, 'agents', 'openai.yaml');
+    const codexManual = fs.existsSync(yaml) && /allow_implicit_invocation:\s*false/.test(fs.readFileSync(yaml, 'utf8'));
+    assert.strictEqual(codexManual, manual, `${dir}: disable-model-invocation and agents/openai.yaml must agree`);
+  }
 });
 
 for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {

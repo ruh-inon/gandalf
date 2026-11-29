@@ -8,7 +8,7 @@ phase: start
 
 Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Size the process to the change: skip phases that add nothing for a small one, never skip Review or Verify.
 
-Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cursor and `$<skill>` in Codex. Same for `superpowers:<skill>`.
+Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cursor and `$gandalf:<skill>` in Codex. Same for `superpowers:<skill>`.
 
 | Phase | When | Skill |
 |---|---|---|

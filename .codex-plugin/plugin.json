@@ -1,0 +1,20 @@
+{
+  "name": "gandalf",
+  "version": "0.1.0",
+  "description": "Engineering workflow for any project: scope, grill, design, ADRs, tickets, security, code review, gap and standards checks, QA, deploy readiness, retros, stakeholder updates. Built to sit on top of obra/superpowers.",
+  "author": { "name": "Ruhul" },
+  "repository": "https://github.com/ruh-inon/gandalf",
+  "license": "MIT",
+  "keywords": ["workflow", "architecture", "code-review", "security", "qa", "adr"],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks-codex.json",
+  "interface": {
+    "displayName": "Gandalf",
+    "shortDescription": "Scope, design, review, QA and ship workflow on top of superpowers",
+    "longDescription": "Gandalf maps each task to the right step: scope and grill a fuzzy ask, design with ADRs, plan tickets, review on four axes in parallel, check implementation gaps and standards, plan QA, check deploy readiness, run retros and write stakeholder updates. Guard hooks block force-pushes, secrets in code and weakened checks.",
+    "developerName": "Ruhul",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "defaultPrompt": ["Which Gandalf step fits this task?", "Review this branch before I merge it."]
+  }
+}
