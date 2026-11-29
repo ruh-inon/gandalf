@@ -23,6 +23,8 @@ claude --plugin-dir .   # try the working copy
 
 ## Adding a skill
 
+**The bar:** a new skill needs an observed failure from a real session (what went wrong, and why an existing skill, a rule line or a hook doesn't fix it). Fix it at the highest level that works: a hook or check, then a line in an existing skill, then a new skill. Check the rejected list in `docs/adr/0001-borrow-practices-not-packs.md` first; if you reject a new idea, add it there.
+
 1. `skills/<name>/SKILL.md` with `name`, `description`, `phase` frontmatter.
 2. End it with a `Next:` line naming the following skill.
 3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`.
