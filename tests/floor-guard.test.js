@@ -98,9 +98,71 @@ test('tightening is silent', () => {
   assert.strictEqual(run(dir).status, 0);
 });
 
+test('matches that span lines and other languages are caught', () => {
+  const { dir, git } = repo({
+    'src/a.ts': 'export const a = 1;\n',
+    'app/b.py': 'x = 1\n',
+    'tests/test_b.py': 'def test_b():\n    assert b() == 1\n    assert b() != 2\n',
+    'pkg/c_test.go': 'func TestC(t *testing.T) {\n\tif c() != 1 {\n\t\tt.Errorf("bad")\n\t}\n}\n',
+  });
+  write(dir, {
+    'src/a.ts': 'export const a = 1;\ntry {\n  run();\n} catch (e) {\n}\nload().catch(() => {});\n',
+    'app/b.py': 'try:\n    x = 1\nexcept Exception:\n    pass\n',
+    'tests/test_b.py': 'def test_b():\n    assert b() == 1\n',
+    'pkg/c_test.go': 'func TestC(t *testing.T) {\n\tc()\n}\n',
+  });
+  git('add', '-A');
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /unfinished {2}src\/a\.ts:4 /, 'two-line empty catch');
+  assert.match(r.out, /unfinished {2}src\/a\.ts:6 /, 'promise .catch(() => {})');
+  assert.match(r.out, /unfinished {2}app\/b\.py:3 /, 'except: pass over two lines');
+  assert.match(r.out, /removed-assertion {2}tests\/test_b\.py:/, 'python assert statement');
+  assert.match(r.out, /removed-assertion {2}pkg\/c_test\.go:/, 'go t.Errorf');
+});
+
+test('loosened config and thresholds are caught, tightening and new files are not', () => {
+  const { dir, git } = repo({
+    'eslint.config.js': "export default [{ rules: { 'no-console': 'error' } }];\n",
+    'tsconfig.json': '{\n  "compilerOptions": {\n    "strict": true\n  }\n}\n',
+    'ruff.toml': 'ignore = ["E501"]\n',
+    'vitest.config.ts': 'coverage: { thresholds: { branches: 80, lines: 90 } }\n',
+  });
+  write(dir, {
+    'eslint.config.js': "export default [{ rules: { 'no-console': 'off' } }];\n",
+    'tsconfig.json': '{\n  "compilerOptions": {\n    "strict": false\n  }\n}\n',
+    'ruff.toml': 'ignore = ["E501", "F401"]\n',
+    'vitest.config.ts': 'coverage: { thresholds: { branches: 80, lines: 70 } }\n',
+    'packages/new/tsconfig.json': '{ "exclude": ["node_modules"] }\n',
+  });
+  git('add', '-A');
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  for (const f of ['eslint.config.js', 'tsconfig.json', 'ruff.toml']) assert.match(r.out, new RegExp(`loosened-config {2}${f.replace('.', '\\.')}:`), f);
+  assert.match(r.out, /threshold {2}vitest\.config\.ts:1 {2}lines loosened from 90 to 70/);
+  assert.doesNotMatch(r.out, /packages\/new/, 'a brand-new config has nothing to loosen');
+
+  const t = repo({ 'eslint.config.js': "export default [{ rules: { 'no-console': 'off' } }];\n" });
+  write(t.dir, { 'eslint.config.js': "export default [{ rules: { 'no-console': 'error' } }];\n" });
+  assert.strictEqual(run(t.dir).status, 0, 'tightening is silent');
+});
+
+test('diff content that looks like a header stays content', () => {
+  const { parseDiff } = require(SCRIPT);
+  const diff = [
+    'diff --git a/db/1.sql b/db/1.sql', '--- a/db/1.sql', '+++ b/db/1.sql',
+    '@@ -1,2 +1 @@', '--- drop the old table', '-DROP TABLE x;', '+++ counter',
+  ].join('\n');
+  const [f] = parseDiff(diff);
+  assert.strictEqual(f.file, 'db/1.sql');
+  assert.deepStrictEqual(f.removed.map(([, t]) => t), ['-- drop the old table', 'DROP TABLE x;']);
+  assert.deepStrictEqual(f.added.map(([, t]) => t), ['++ counter']);
+});
+
 test('exit 2 when it cannot run', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-guard-nogit-'));
   assert.strictEqual(run(dir).status, 2);
   const { dir: r } = repo(BASE);
   assert.strictEqual(run(r, ['--base', 'no-such-ref']).status, 2);
+  assert.strictEqual(run(r, ['--base', '--output=/tmp/x']).status, 2, 'a ref is never read as an option');
 });
