@@ -180,7 +180,9 @@ function main(argv) {
   }
   let files;
   try {
-    files = [...parseDiff(git(['diff', '--unified=0', '--no-color', '--no-ext-diff', '-M', base], cwd)), ...untracked(cwd)];
+    // Pin the output format so user git config (noprefix, mnemonicPrefix, quotePath) can't change it.
+    const diff = git(['-c', 'core.quotePath=false', 'diff', '--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M', base], cwd);
+    files = [...parseDiff(diff), ...untracked(cwd)];
   } catch {
     console.error('floor-guard: git diff failed.');
     return 2;

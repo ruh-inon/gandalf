@@ -82,6 +82,16 @@ test('moving an existing marker is not a new one', () => {
   assert.strictEqual(run(dir).status, 0);
 });
 
+test('user git config cannot change the diff format', () => {
+  const { dir, git } = repo(BASE);
+  git('config', 'diff.mnemonicPrefix', 'true');
+  git('config', 'diff.noprefix', 'true');
+  write(dir, { 'src/app.ts': '// @ts-nocheck\nexport function a() {\n  return 1;\n}\n' });
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /silenced-check {2}src\/app\.ts:1 /);
+});
+
 test('tightening is silent', () => {
   const { dir } = repo(BASE);
   write(dir, { 'jest.config.js': 'module.exports = { coverageThreshold: { global: { lines: 95 } } };\n' });
