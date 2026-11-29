@@ -78,15 +78,3 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
     assert.strictEqual(meta.readonly, 'true', 'readonly: true (Cursor has no tools: field)');
   });
 }
-
-test('hooks.json references existing scripts', () => {
-  const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json')));
-  for (const groups of Object.values(hooks.hooks)) {
-    for (const g of groups) {
-      for (const h of g.hooks) {
-        const m = h.command.match(/hooks\/scripts\/([\w.-]+)/);
-        assert.ok(m && fs.existsSync(path.join(ROOT, 'hooks/scripts', m[1])), h.command);
-      }
-    }
-  }
-});

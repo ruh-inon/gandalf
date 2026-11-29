@@ -1,6 +1,6 @@
 'use strict';
 const path = require('path');
-const { readInput, decide, disabled, safe } = require('./lib');
+const { readInput, harness, fileEdits, decide, disabled, safe } = require('./lib');
 
 const SECRET_PATTERNS = [
   /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
@@ -11,30 +11,26 @@ const SECRET_PATTERNS = [
   /\bAIza[0-9A-Za-z_-]{35}\b/,
 ];
 
-function content(ti) {
-  if (!ti) return '';
-  if (typeof ti.content === 'string') return ti.content;
-  if (typeof ti.new_string === 'string') return ti.new_string;
-  if (Array.isArray(ti.edits)) return ti.edits.map((e) => e.new_string || '').join('\n');
-  if (typeof ti.new_source === 'string') return ti.new_source;
-  return '';
-}
+// fallback: what an "ask" becomes where the tool can't ask (deny, or warn the agent and let it through).
+const RULES = {
+  envFile: { id: 'env-file', decision: 'ask', fallback: 'deny' },
+  secret: { id: 'secret-in-content', decision: 'deny', reason: 'The new content looks like it contains a secret or private key. Use an env var or secret store.' },
+  lintConfig: { id: 'lint-config', decision: 'ask', fallback: 'warn' },
+};
 
 safe(() => {
   const input = readInput();
-  const ti = input.tool_input || {};
-  const file = ti.file_path || ti.notebook_path || '';
-  const base = path.basename(file);
-
-  if (!disabled('env-file') && /^\.env(\.|$)/.test(base) && !/\.(example|sample|template)$/.test(base)) {
-    decide('ask', `Editing ${base} - env files hold secrets. Confirm first.`);
-  }
-  const text = content(ti);
-  if (!disabled('secret-in-content') && SECRET_PATTERNS.some((re) => re.test(text))) {
-    decide('deny', 'The new content looks like it contains a secret or private key. Use an env var or secret store.');
-  }
-  if (!disabled('lint-config') && /^(\.eslintrc.*|eslint\.config\.\w+|\.prettierrc.*|checkstyle.*\.xml|\.golangci\.ya?ml|ruff\.toml|\.ruff\.toml)$/.test(base)) {
-    decide('ask', `Changing lint config (${base}). Confirm this isn't weakening a check to get green.`);
+  const h = harness(input);
+  for (const { file, text } of fileEdits(input)) {
+    const base = path.basename(file || '');
+    if (!disabled('env-file') && /^\.env(\.|$)/.test(base) && !/\.(example|sample|template)$/.test(base)) {
+      decide(h, 'edit', RULES.envFile, `Editing ${base} - env files hold secrets. Confirm first.`);
+    }
+    if (!disabled('secret-in-content') && SECRET_PATTERNS.some((re) => re.test(text))) {
+      decide(h, 'edit', RULES.secret);
+    }
+    if (!disabled('lint-config') && /^(\.eslintrc.*|eslint\.config\.\w+|\.prettierrc.*|checkstyle.*\.xml|\.golangci\.ya?ml|ruff\.toml|\.ruff\.toml)$/.test(base)) {
+      decide(h, 'edit', RULES.lintConfig, `Changing lint config (${base}). Confirm this isn't weakening a check to get green.`);
+    }
   }
 });
-

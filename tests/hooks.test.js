@@ -2,65 +2,181 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
-const run = (script, input, env = {}) => {
-  const r = spawnSync('node', [path.join(__dirname, '..', 'hooks/scripts', script)], {
+const ROOT = path.join(__dirname, '..');
+const CLEAN_ENV = { GANDALF_HOOKS: '', GANDALF_DISABLED: '', CURSOR_PLUGIN_ROOT: '', CURSOR_VERSION: '' };
+
+// Runs a hook script and returns its parsed stdout (or null when it stays silent).
+function exec(script, input, { harness, env = {} } = {}) {
+  const args = [path.join(ROOT, 'hooks/scripts', script), ...(harness ? ['--harness', harness] : [])];
+  const r = spawnSync('node', args, {
     input: typeof input === 'string' ? input : JSON.stringify(input),
-    env: { ...process.env, GANDALF_HOOKS: '', GANDALF_DISABLED: '', ...env },
+    env: { ...process.env, ...CLEAN_ENV, ...env },
     encoding: 'utf8',
   });
   assert.strictEqual(r.status, 0, 'hooks always exit 0');
-  return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null;
-};
-const bash = (command, env) => run('guard-bash.js', { tool_name: 'Bash', tool_input: { command } }, env);
-const edit = (tool_input) => run('guard-edit.js', { tool_name: 'Write', tool_input });
+  return r.stdout ? JSON.parse(r.stdout) : null;
+}
 
-test('guard-bash: blocks force-push, allows --force-with-lease', () => {
-  assert.strictEqual(bash('git push --force origin feat/x').permissionDecision, 'deny');
-  assert.strictEqual(bash('git push -f').permissionDecision, 'deny');
+// Normalise each tool's output to { decision, reason } so one assertion style fits all three.
+function verdict(out) {
+  if (!out) return null;
+  if (out.hookSpecificOutput) return { decision: out.hookSpecificOutput.permissionDecision, reason: out.hookSpecificOutput.permissionDecisionReason };
+  return { decision: out.permission, reason: out.agent_message };
+}
+const decision = (out) => (verdict(out) || {}).decision || null;
+
+// --- Claude Code ---------------------------------------------------------------
+const bash = (command, env) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command } }, { harness: 'claude', env });
+const edit = (tool_input, env) => exec('guard-edit.js', { tool_name: 'Write', tool_input }, { harness: 'claude', env });
+
+test('claude guard-bash: blocks force-push, allows --force-with-lease', () => {
+  assert.strictEqual(decision(bash('git push --force origin feat/x')), 'deny');
+  assert.strictEqual(decision(bash('git push -f')), 'deny');
   assert.strictEqual(bash('git push --force-with-lease origin feat/x'), null);
 });
 
-test('guard-bash: blocks --no-verify', () => {
-  assert.strictEqual(bash('git commit -m "x" --no-verify').permissionDecision, 'deny');
+test('claude guard-bash: blocks --no-verify', () => {
+  assert.strictEqual(decision(bash('git commit -m "x" --no-verify')), 'deny');
 });
 
-test('guard-bash: asks for push to main, destructive SQL, infra apply, reset --hard', () => {
-  assert.strictEqual(bash('git push origin main').permissionDecision, 'ask');
-  assert.strictEqual(bash('psql -c "DROP TABLE users"').permissionDecision, 'ask');
-  assert.strictEqual(bash('terraform apply -auto-approve').permissionDecision, 'ask');
-  assert.strictEqual(bash('git reset --hard HEAD~1').permissionDecision, 'ask');
-  assert.strictEqual(bash('cat .env').permissionDecision, 'ask');
+test('claude guard-bash: asks for push to main, destructive SQL, infra apply, reset --hard, .env reads', () => {
+  for (const c of ['git push origin main', 'psql -c "DROP TABLE users"', 'terraform apply -auto-approve', 'git reset --hard HEAD~1', 'cat .env']) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
 });
 
-test('guard-bash: ordinary commands pass', () => {
+test('claude guard-bash: ordinary commands pass', () => {
   for (const c of ['git status', 'npm test', 'git push origin feat/main-menu', 'git push -u origin feat/x', 'ls -la', 'cat .env.example.md']) {
     assert.strictEqual(bash(c), null, c);
   }
 });
 
-test('guard-bash: rules can be disabled', () => {
+test('claude guard-bash: rules can be disabled', () => {
   assert.strictEqual(bash('git push origin main', { GANDALF_DISABLED: 'push-main' }), null);
   assert.strictEqual(bash('git push --force', { GANDALF_HOOKS: 'off' }), null);
 });
 
-test('guard-edit: secrets denied, env asks, lint config asks, normal passes', () => {
-  assert.strictEqual(edit({ file_path: 'a.js', content: 'const k = "AKIAABCDEFGHIJKLMNOP";' }).permissionDecision, 'deny');
-  assert.strictEqual(edit({ file_path: 'k.pem', content: '-----BEGIN PRIVATE KEY-----\nabc' }).permissionDecision, 'deny');
-  assert.strictEqual(edit({ file_path: '/r/.env', content: 'A=1' }).permissionDecision, 'ask');
+test('claude guard-edit: secrets denied, env asks, lint config asks, normal passes', () => {
+  assert.strictEqual(decision(edit({ file_path: 'a.js', content: 'const k = "AKIAABCDEFGHIJKLMNOP";' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'k.pem', content: '-----BEGIN PRIVATE KEY-----\nabc' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: '/r/.env', content: 'A=1' })), 'ask');
   assert.strictEqual(edit({ file_path: '/r/.env.example', content: 'A=' }), null);
-  assert.strictEqual(edit({ file_path: '/r/eslint.config.js', content: 'x' }).permissionDecision, 'ask');
+  assert.strictEqual(decision(edit({ file_path: '/r/eslint.config.js', content: 'x' })), 'ask');
   assert.strictEqual(edit({ file_path: '/r/src/app.ts', content: 'export const a = 1;' }), null);
 });
 
-test('hooks fail open on garbage input', () => {
-  assert.strictEqual(run('guard-bash.js', 'not json'), null);
-  assert.strictEqual(run('guard-edit.js', ''), null);
+test('claude guard-edit: reads Edit, MultiEdit and NotebookEdit inputs, ignores the replaced text', () => {
+  assert.strictEqual(decision(edit({ file_path: 'a.js', old_string: 'x', new_string: 'AKIAABCDEFGHIJKLMNOP' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'a.js', edits: [{ old_string: 'x', new_string: 'ghp_' + 'a'.repeat(36) }] })), 'deny');
+  assert.strictEqual(decision(edit({ notebook_path: 'n.ipynb', new_source: 'sk-' + 'a'.repeat(40) })), 'deny');
+  assert.strictEqual(edit({ file_path: 'a.js', old_string: 'AKIAABCDEFGHIJKLMNOP', new_string: 'process.env.KEY' }), null);
 });
 
-test('session-start injects rules', () => {
-  const out = run('session-start.js', {});
-  assert.strictEqual(out.hookEventName, 'SessionStart');
-  assert.match(out.additionalContext, /gandalf:workflow/);
+test('claude output shape', () => {
+  const out = bash('git push --force');
+  assert.strictEqual(out.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /^\[gandalf\] /);
+});
+
+// --- Cursor --------------------------------------------------------------------
+const cursorShell = (command) => exec('guard-bash.js', { hook_event_name: 'beforeShellExecution', command, cwd: '/r' }, { harness: 'cursor' });
+const cursorEdit = (tool_input) => exec('guard-edit.js', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input }, { harness: 'cursor' });
+
+test('cursor guard-bash: beforeShellExecution input, deny and ask both supported', () => {
+  const out = cursorShell('git push --force origin x');
+  assert.deepStrictEqual(Object.keys(out).sort(), ['agent_message', 'permission', 'user_message']);
+  assert.strictEqual(out.permission, 'deny');
+  assert.strictEqual(cursorShell('git push origin main').permission, 'ask');
+  assert.strictEqual(cursorShell('git status'), null);
+});
+
+test('cursor guard-edit: preToolUse has no ask, so env edits deny and lint config warns', () => {
+  assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+  const env = cursorEdit({ file_path: '/r/.env.local', contents: 'A=1' });
+  assert.strictEqual(env.permission, 'deny');
+  assert.match(env.agent_message, /can't pause for a yes/);
+  const lint = cursorEdit({ file_path: '/r/.eslintrc.json', contents: '{}' });
+  assert.strictEqual(lint.permission, 'ask', 'warning rides on ask, which Cursor lets through with the note');
+  assert.doesNotMatch(lint.agent_message, /can't pause/);
+  assert.strictEqual(cursorEdit({ file_path: '/r/a.ts', contents: 'export {}' }), null);
+});
+
+test('cursor guard-edit: unknown edit tool fields are still scanned for secrets', () => {
+  assert.strictEqual(cursorEdit({ target_file: 'a.js', streamingContent: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+});
+
+// --- Codex ---------------------------------------------------------------------
+const codexBash = (command) => exec('guard-bash.js', { turn_id: 't1', tool_name: 'Bash', tool_input: { command } }, { harness: 'codex' });
+const codexPatch = (patch) => exec('guard-edit.js', { turn_id: 't1', tool_name: 'apply_patch', tool_input: { command: patch } }, { harness: 'codex' });
+const patch = (...body) => ['*** Begin Patch', ...body, '*** End Patch'].join('\n');
+
+test('codex guard-bash: deny stays deny, ask falls back to deny with a reason', () => {
+  assert.strictEqual(decision(codexBash('git push --force')), 'deny');
+  const out = verdict(codexBash('git push origin main'));
+  assert.strictEqual(out.decision, 'deny');
+  assert.match(out.reason, /Pushing directly to main.*can't pause for a yes/);
+  assert.strictEqual(codexBash('git status'), null);
+});
+
+test('codex guard-bash: array commands are joined', () => {
+  const out = exec('guard-bash.js', { turn_id: 't', tool_input: { command: ['git', 'push', '--force'] } }, { harness: 'codex' });
+  assert.strictEqual(decision(out), 'deny');
+});
+
+test('codex guard-edit: apply_patch added lines and file headers are checked', () => {
+  assert.strictEqual(decision(codexPatch(patch('*** Add File: src/k.js', '+const k = "AKIAABCDEFGHIJKLMNOP";'))), 'deny');
+  assert.strictEqual(decision(codexPatch(patch('*** Update File: .env', '@@', '-A=1', '+A=2'))), 'deny');
+  assert.strictEqual(decision(codexPatch(patch('*** Update File: src/a.js', '*** Move to: .env.prod', '@@', '+B=1'))), 'deny');
+  assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', '-const k = "AKIAABCDEFGHIJKLMNOP";', '+const k = process.env.K;')), null, 'removed lines are not new content');
+  assert.strictEqual(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+rules: {}')), null, 'warn-only rules stay silent on Codex');
+  assert.strictEqual(codexPatch(patch('*** Add File: src/ok.ts', '+export const a = 1;')), null);
+});
+
+// --- Detection, session start, fail-open --------------------------------------
+test('harness falls back to env and input when no flag is passed', () => {
+  const cursor = exec('guard-bash.js', { command: 'git push --force' }, { env: { CURSOR_VERSION: '3.0.0' } });
+  assert.strictEqual(cursor.permission, 'deny');
+  const codex = exec('guard-bash.js', { turn_id: 't', tool_input: { command: 'git push origin main' } });
+  assert.strictEqual(decision(codex), 'deny');
+  const claude = exec('guard-bash.js', { tool_input: { command: 'git push origin main' } });
+  assert.strictEqual(decision(claude), 'ask');
+});
+
+test('session-start injects rules in each tool format', () => {
+  for (const h of ['claude', 'codex']) {
+    const out = exec('session-start.js', { hook_event_name: 'SessionStart' }, { harness: h }).hookSpecificOutput;
+    assert.strictEqual(out.hookEventName, 'SessionStart');
+    assert.match(out.additionalContext, /gandalf:workflow/);
+  }
+  const cursor = exec('session-start.js', {}, { harness: 'cursor' });
+  assert.deepStrictEqual(Object.keys(cursor), ['additional_context']);
+  assert.match(cursor.additional_context, /gandalf:workflow/);
+});
+
+test('hooks fail open on garbage input in every tool', () => {
+  for (const h of ['claude', 'cursor', 'codex']) {
+    assert.strictEqual(exec('guard-bash.js', 'not json', { harness: h }), null);
+    assert.strictEqual(exec('guard-edit.js', '', { harness: h }), null);
+    assert.strictEqual(exec('guard-edit.js', '[1,2]', { harness: h }), null);
+  }
+});
+
+test('each tool hook file calls existing scripts with its own --harness', () => {
+  const files = { 'hooks.json': 'claude', 'hooks-cursor.json': 'cursor', 'hooks-codex.json': 'codex' };
+  for (const [file, h] of Object.entries(files)) {
+    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', file)));
+    const commands = [];
+    for (const groups of Object.values(cfg.hooks)) {
+      for (const g of groups) commands.push(...(g.hooks ? g.hooks.map((x) => x.command) : [g.command]));
+    }
+    assert.strictEqual(commands.length, 3, `${file} wires session-start, guard-bash and guard-edit`);
+    for (const c of commands) {
+      const m = c.match(/hooks\/scripts\/([\w.-]+)/);
+      assert.ok(m && fs.existsSync(path.join(ROOT, 'hooks/scripts', m[1])), `${file}: ${c}`);
+      assert.match(c, new RegExp(`--harness ${h}$`), `${file}: ${c}`);
+    }
+  }
 });

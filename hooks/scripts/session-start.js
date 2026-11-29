@@ -1,12 +1,11 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { safe, disabled } = require('./lib');
+const { readInput, harness, sessionContext, safe, disabled } = require('./lib');
 
 safe(() => {
   if (disabled('session-start')) return;
+  const h = harness(readInput());
   const rules = fs.readFileSync(path.join(__dirname, '..', 'rules.md'), 'utf8').trim();
-  process.stdout.write(JSON.stringify({
-    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: rules },
-  }));
+  sessionContext(h, rules);
 });
