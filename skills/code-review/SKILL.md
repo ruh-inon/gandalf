@@ -12,6 +12,8 @@ Two-axis idea and smell baseline adapted from mattpocock/skills `code-review` (M
 
 Get the base from the user or the PR (default: merge-base with the main branch). Run `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`. Stop early if the ref is bad or the diff is empty. Read changed files in full around each hunk.
 
+Then run the floor guard from the repo root: `node <this skill's folder>/floor-guard.js --base <base>` (`floor-guard.js` sits next to this file). It flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches, loosened thresholds and new ignore entries. Each finding is fixed or gets a written reason in the review. Exit 2 means it couldn't run; say so.
+
 ## 2. Find the sources
 
 - **Spec:** a spec, ticket or ADR linked from the PR, commit messages or branch name, else `docs/specs/`. If none, say "no spec" and skip that axis.

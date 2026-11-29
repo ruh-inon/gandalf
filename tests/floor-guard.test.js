@@ -1,0 +1,96 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { spawnSync, execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const SCRIPT = path.join(__dirname, '..', 'skills', 'code-review', 'floor-guard.js');
+const GIT_ENV = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_NOSYSTEM: '1', HOME: os.tmpdir() };
+
+function repo(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-guard-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env: { ...process.env, ...GIT_ENV }, stdio: 'ignore' });
+  git('init', '-q', '-b', 'main');
+  write(dir, files);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'base');
+  git('checkout', '-q', '-b', 'feat/x');
+  return { dir, git };
+}
+function write(dir, files) {
+  for (const [file, text] of Object.entries(files)) {
+    const full = path.join(dir, file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    if (text === null) fs.rmSync(full);
+    else fs.writeFileSync(full, text);
+  }
+}
+function run(dir, args = []) {
+  const r = spawnSync('node', [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
+  const rules = r.stdout.split('\n').filter((l) => /^\S+ {2}\S+:\d+ {2}/.test(l)).map((l) => l.split(/\s+/)[0]);
+  return { status: r.status, rules, out: r.stdout + r.stderr };
+}
+
+const BASE = {
+  'src/app.ts': 'export function a() {\n  return 1;\n}\n',
+  'src/app.test.ts': "it('a', () => {\n  expect(a()).toBe(1);\n  expect(a()).not.toBe(2);\n});\n",
+  'jest.config.js': 'module.exports = { coverageThreshold: { global: { lines: 90 } } };\n',
+  'tests/old_test.py': 'def test_x():\n    assert True\n',
+};
+
+test('clean change exits 0', () => {
+  const { dir } = repo(BASE);
+  write(dir, { 'src/app.ts': 'export function a() {\n  return 2;\n}\n' });
+  const r = run(dir);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /clean/);
+});
+
+test('flags each way of lowering the floor', () => {
+  const { dir, git } = repo(BASE);
+  write(dir, {
+    'src/app.ts': '// @ts-ignore\nexport function a() {\n  try { run(); } catch (e) {}\n  return 1;\n}\n',
+    'src/app.test.ts': "it.skip('a', () => {\n  expect(a()).toBe(1);\n});\n",
+    'jest.config.js': 'module.exports = { coverageThreshold: { global: { lines: 70 } } };\n',
+    'tests/old_test.py': null,
+    '.eslintignore': 'src/legacy/\n',
+  });
+  git('add', '-A');
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  for (const rule of ['silenced-check', 'unfinished', 'skipped-test', 'removed-assertion', 'threshold', 'deleted-test', 'new-exception']) {
+    assert.ok(r.rules.includes(rule), `${rule} missing in:\n${r.out}`);
+  }
+  assert.match(r.out, /src\/app\.ts:1 /, 'reports file:line');
+  assert.doesNotMatch(r.out, /catch \(e\)|src\/legacy/, 'never prints the matched text');
+});
+
+test('untracked files are checked', () => {
+  const { dir } = repo(BASE);
+  write(dir, { 'src/new.py': 'x = 1  # noqa\n' });
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.deepStrictEqual(r.rules, ['silenced-check']);
+});
+
+test('moving an existing marker is not a new one', () => {
+  const { dir, git } = repo({ 'src/a.ts': '// eslint-disable-next-line no-console\nconsole.log(1);\nconst b = 2;\n' });
+  write(dir, { 'src/a.ts': 'const b = 2;\n// eslint-disable-next-line no-console\nconsole.log(1);\n' });
+  git('add', '-A');
+  assert.strictEqual(run(dir).status, 0);
+});
+
+test('tightening is silent', () => {
+  const { dir } = repo(BASE);
+  write(dir, { 'jest.config.js': 'module.exports = { coverageThreshold: { global: { lines: 95 } } };\n' });
+  assert.strictEqual(run(dir).status, 0);
+});
+
+test('exit 2 when it cannot run', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-guard-nogit-'));
+  assert.strictEqual(run(dir).status, 2);
+  const { dir: r } = repo(BASE);
+  assert.strictEqual(run(r, ['--base', 'no-such-ref']).status, 2);
+});
