@@ -44,6 +44,18 @@ const LINT_CONFIG = /^(\.eslintrc.*|eslint\.config\.\w+|\.prettierrc.*|\.styleli
 // Config files where a rule can be switched off, a check loosened, or a path excluded.
 const CONFIG_FILE = /^(tsconfig[^/]*\.json|pyproject\.toml|setup\.cfg|tox\.ini|package\.json|(jest|vitest|karma)\.config\.\w+|\.nycrc.*|\.coveragerc|sonar-project\.properties)$/;
 const LOOSENED = /["']\s*(off|warn(ing)?)\s*["']|:\s*0\s*[,}\]]?\s*$|\bdisable\w*|\b(extend-)?ignore\w*|\bexclu(de|des|sions?)\b|\bomit\b|\bper-file-ignores\b|\bignore_errors\s*=\s*true\b|\b(strict\w*|noImplicit\w*|noUnchecked\w*|noUnused\w*)["']?\s*:\s*false\b|\bdisallow_\w+\s*=\s*false\b/i;
+// Files that set the rules for agents, reviews and gates (Claude Ship sends these to a person too).
+// Any change, even a new file, needs a human reviewer.
+const RULES_FILE = /(^|\/)(AGENTS\.md|CLAUDE\.md|CODEOWNERS|\.mcp\.json|\.gitattributes)$|^docs\/standards\.md$|^\.(claude|cursor|codex)\/|^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\/|^(azure|bitbucket)-pipelines\.yml$|(^|\/)Jenkinsfile$|^\.pre-commit-config\.yaml$|^\.husky\//;
+const CI_FILE = /^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\/|^(azure|bitbucket)-pipelines\.yml$|(^|\/)Jenkinsfile$/;
+// Ways a CI step can fail without failing the build.
+const CI_SILENCERS = [
+  ['continue-on-error', /\bcontinue-on-error:\s*true\b/g],
+  ['allow-failure', /\ballow_failure:\s*true\b/g],
+  ['or-true', /\|\|\s*(true|:)(?=\s|$|;|\))/gm],
+  ['set-plus-e', /\bset\s+\+e\b/g],
+  ['if-false', /^[ \t-]*if:\s*(false|\$\{\{\s*false\s*\}\})\s*$/gm],
+];
 const THRESHOLD_FILE = /(jest|vitest|karma|nyc|c8|coverage|codecov|sonar|jacoco|pytest|pyproject|setup\.cfg|tox\.ini|package\.json|pom\.xml|build\.gradle|eslint|golangci)/i;
 const THRESHOLD = /\b(branches|functions|lines|statements|fail[_-]?under|min[_-]?coverage|coveredratio|minimum|threshold|max[_-]?warnings)\b\W{0,4}(\d+(?:\.\d+)?)/gi;
 
@@ -182,6 +194,11 @@ function check(files) {
     findings.push(...netMarkers(f, SILENCERS, 'silenced-check', 'a checker is silenced'));
     findings.push(...netMarkers(f, SKIPS, 'skipped-test', 'a test is skipped or narrowed'));
     findings.push(...netMarkers(f, STUBS, 'unfinished', 'stub or swallowed error'));
+    if (CI_FILE.test(f.file)) findings.push(...netMarkers(f, CI_SILENCERS, 'ci-silenced', 'a CI step can fail without failing the build'));
+    if (RULES_FILE.test(f.file)) {
+      const line = (f.added[0] || f.removed[0] || [1])[0];
+      findings.push({ rule: 'rules-file', file: f.file, line, why: `${f.created ? 'new' : f.deleted ? 'deleted' : 'changed'} file that sets the rules for agents or gates; needs a human reviewer` });
+    }
     if (isTest && f.deleted) findings.push({ rule: 'deleted-test', file: f.file, line: 1, why: 'a test file was deleted' });
     if (isTest && !f.deleted) {
       const removed = matchLines(f.removed, ASSERTION);
@@ -246,6 +263,6 @@ function main(argv) {
   return findings.length ? 1 : 0;
 }
 
-module.exports = { SILENCERS, SKIPS, LINT_CONFIG, count, parseDiff, check };
+module.exports = { SILENCERS, SKIPS, LINT_CONFIG, RULES_FILE, count, parseDiff, check };
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));

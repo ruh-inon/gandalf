@@ -166,3 +166,24 @@ test('exit 2 when it cannot run', () => {
   assert.strictEqual(run(r, ['--base', 'no-such-ref']).status, 2);
   assert.strictEqual(run(r, ['--base', '--output=/tmp/x']).status, 2, 'a ref is never read as an option');
 });
+
+test('rule files need a human, and CI steps that may fail are flagged', () => {
+  const { dir, git } = repo({
+    'AGENTS.md': '# Rules\n- Run tests before done.\n',
+    '.github/workflows/ci.yml': 'jobs:\n  test:\n    steps:\n      - run: npm test\n      - run: npm run lint\n',
+    'src/a.sh': 'rm -f x || true\n',
+  });
+  write(dir, {
+    'AGENTS.md': '# Rules\n',
+    '.github/workflows/ci.yml': 'jobs:\n  test:\n    steps:\n      - run: npm test || true\n      - run: npm run lint\n        continue-on-error: true\n',
+    '.claude/settings.json': '{ "permissions": { "allow": ["Bash(*)"] } }\n',
+    'src/a.sh': 'rm -f x || true\nrm -f y || true\n',
+  });
+  git('add', '-A');
+  const r = run(dir);
+  assert.strictEqual(r.status, 1, r.out);
+  for (const f of ['AGENTS.md', '.github/workflows/ci.yml', '.claude/settings.json']) assert.match(r.out, new RegExp(`rules-file {2}${f.replace(/\./g, '\\.')}:`), f);
+  assert.match(r.out, /ci-silenced {2}\.github\/workflows\/ci\.yml:4 .*\(or-true\)/);
+  assert.match(r.out, /ci-silenced {2}\.github\/workflows\/ci\.yml:6 .*\(continue-on-error\)/);
+  assert.doesNotMatch(r.out, /src\/a\.sh/, '|| true outside CI is an ordinary shell idiom');
+});

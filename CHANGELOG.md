@@ -13,7 +13,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `rules/gandalf.mdc`: Cursor loads the always-on rules as a plugin rule, generated from `hooks/rules.md`.
 - `retro` skill (phase `learn`): turn repeated agent mistakes into checks.
 - `weakened-check` hook rule: ask before an edit adds a check silencer or test skip.
-- `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds and looser lint, type or test config). `code-review` and `deploy-check` run it.
+- `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds, looser lint, type or test config, and CI steps allowed to fail). Changes to rule files (AGENTS.md, CLAUDE.md, standards, CODEOWNERS, CI, agent settings) are flagged for a human, as Claude Ship does. `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.
 - Definition of Done section in the standards template; `deploy-check` holds releases to it.
 - Two always-on rules: check official docs for new framework versions, and rank evidence.
