@@ -29,6 +29,7 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 | Ship | Before a deploy or release | `gandalf:deploy-check`, then `superpowers:finishing-a-development-branch` |
 | Communicate | Someone outside engineering needs to know | `gandalf:update` |
 | Learn | The same mistake keeps coming back | `gandalf:retro` (the user runs it) |
+| Remember | A decision, work started, merged or dropped, end of session | `gandalf:memory` |
 
 ## Where things live in a project
 

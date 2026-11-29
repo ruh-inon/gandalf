@@ -1,12 +1,12 @@
 # Gandalf
 
-A lean engineering workflow that any project can plug in, in **Claude Code, Cursor and Codex**. It covers the whole path from a fuzzy ask to a safe deploy: scoping, grilling, design and ADRs, tickets, building, security, code review, implementation-gap and standards checks, QA, deploy readiness, retros and stakeholder updates.
+A lean engineering workflow that any project can plug in, in **Claude Code, Cursor and Codex**. It covers the whole path from a fuzzy ask to a safe deploy: scoping, grilling, design and ADRs, tickets, building, security, code review, implementation-gap and standards checks, QA, deploy readiness, retros and stakeholder updates. Each project keeps one memory bank (`memory-bank/`) with its decisions, to-dos, patches and done work, so the next session picks up where the last one stopped.
 
 Gandalf is built **on top of [obra/superpowers](https://github.com/obra/superpowers)**, which handles the core build loop (brainstorming, plans, TDD, subagent-driven development, debugging, verification). Gandalf adds what a principal engineer and their team need around it, and nothing that superpowers already does well. It borrows practices, not packs, from addyosmani/agent-skills, mattpocock/skills and cursor/plugins pstack; see [ADR 0001](docs/adr/0001-borrow-practices-not-packs.md).
 
 | | |
 |---|---|
-| Skills | 16 Gandalf + 12 superpowers used by the workflow |
+| Skills | 17 Gandalf + 12 superpowers used by the workflow |
 | Agents | 5 read-only reviewers and advisors |
 | Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
@@ -67,13 +67,14 @@ Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-
 | Plan | `superpowers:writing-plans`, or `gandalf:tickets` for people |
 | Build | `superpowers:subagent-driven-development` + `superpowers:test-driven-development` |
 | Debug | `superpowers:systematic-debugging` |
-| Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise) |
+| Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise; judged against the base branch's standards) |
 | Implementation gaps | `gandalf:gap-check` |
 | Standards and patterns | `gandalf:standards-check` |
 | QA | `gandalf:qa-test-plan`, `gandalf:qa-fix` |
 | Ship | `gandalf:deploy-check` -> `superpowers:finishing-a-development-branch` |
 | Tell people | `gandalf:update <exec|pm|po|qa|devops|ux|eng>` |
 | Learn from mistakes | `gandalf:retro` (you start it) |
+| Keep project memory current | `gandalf:memory` (at checkpoints, or say "update memory") |
 
 You can also just describe the task. Skills load from their descriptions.
 

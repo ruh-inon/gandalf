@@ -76,10 +76,11 @@ Whatever the size, the work gets a row in the memory bank. Features, change requ
 3. **Design** (big changes only). `design` compares two or three options and recommends one. `adr` records the decision when it's hard to reverse, surprising, and a real trade-off.
 4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes tickets in `memory-bank/tickets/` instead, one to-do row each.
 5. **Build.** The agent works task by task, test first.
-6. **Review.** `code-review` checks standards, spec gaps, security and tests in parallel, and runs the floor guard. You get a verdict (ready, fix first, or rework) and each finding comes with file:line and a fix.
+6. **Review.** `code-review` checks standards, spec gaps, security and tests in parallel, and runs the floor guard. It reads the standards from the base branch, so a change can't loosen the rules it's judged by, and merges findings the reviewers share. You get a verdict (ready, fix first, or rework) and each finding comes with file:line and a fix.
 7. **QA.** `qa-test-plan` turns the spec into test cases for QA. When a bug comes back, `qa-fix` reproduces it, writes a failing test, fixes it and writes the retest note.
-8. **Ship.** `deploy-check` gives a go or no-go with evidence: CI, migrations, config, flags, rollout and rollback. Then finish the branch and open the PR.
+8. **Ship.** `deploy-check` gives a go or no-go with evidence: CI, migrations, config, flags, rollout and rollback. It wants a review of the exact commit you deploy. Then finish the branch and open the PR.
 9. **Tell people.** `update` writes a status update for one reader. Say who: `update pm`, or `exec`, `po`, `qa`, `devops`, `ux`, `eng`.
+10. **Remember.** Along the way, `memory` keeps the bank current: each decision, to-do and fix gets a row, and `now.md` says what's in flight.
 
 ### Other handy skills
 
@@ -147,6 +148,7 @@ Gandalf's rules tell the agent to leave these to you, or ask first. The guards b
 - running a migration or an infrastructure change
 - force-pushing, or pushing straight to `main` (guarded)
 - posting review comments or sending messages
+- creating the memory bank, or keeping it out of git, before you say yes (guarded)
 - committing its setup before you confirm
 - saying "done" without running the real tests and lint, and showing you what ran
 

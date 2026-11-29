@@ -116,6 +116,19 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
   });
 }
 
+test('README counts and lists every skill', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const skills = fs.readdirSync(path.join(ROOT, 'skills'));
+  const count = readme.match(/\| Skills \| (\d+) Gandalf/);
+  assert.ok(count, 'README.md has a Skills row');
+  assert.strictEqual(Number(count[1]), skills.length, 'README.md skill count is stale');
+  const workflow = fs.readFileSync(path.join(ROOT, 'skills', 'workflow', 'SKILL.md'), 'utf8');
+  for (const s of skills.filter((n) => !['workflow', 'setup-project'].includes(n))) {
+    assert.ok(readme.includes(`gandalf:${s}`), `README.md workflow table never lists gandalf:${s}`);
+    assert.ok(workflow.includes(`gandalf:${s}`), `workflow skill never routes to gandalf:${s}`);
+  }
+});
+
 test('GUIDE.md names every skill and every guard rule', () => {
   // The guide is what teammates read first; a new or renamed skill or rule must show up there.
   const guide = fs.readFileSync(path.join(ROOT, 'GUIDE.md'), 'utf8');
