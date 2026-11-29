@@ -6,7 +6,9 @@ phase: start
 
 # Gandalf workflow
 
-Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Skip phases that add nothing for a small change; never skip Review or Verify.
+Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Size the process to the change: skip phases that add nothing for a small one, never skip Review or Verify.
+
+Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cursor and `$<skill>` in Codex. Same for `superpowers:<skill>`.
 
 | Phase | When | Skill |
 |---|---|---|
@@ -26,6 +28,7 @@ Pick the phase that matches the request, run its skill, then follow the "Next" l
 | QA fix | A bug report from QA or production | `gandalf:qa-fix` |
 | Ship | Before a deploy or release | `gandalf:deploy-check`, then `superpowers:finishing-a-development-branch` |
 | Communicate | Someone outside engineering needs to know | `gandalf:update` |
+| Learn | The same mistake keeps coming back | `gandalf:retro` (the user runs it) |
 
 ## Where things live in a project
 
@@ -47,6 +50,6 @@ If `docs/` is missing, offer `gandalf:setup-project` once, then continue with se
 
 ## Rules for every phase
 
-- Read the project's `CLAUDE.md` and `docs/standards.md` before writing code or reviewing.
+- Read the project's `AGENTS.md` (or `CLAUDE.md`) and `docs/standards.md` before writing code or reviewing.
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).

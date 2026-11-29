@@ -6,7 +6,7 @@ Every skill available in a project that installs Gandalf, in workflow order. Sta
 
 | Phase | Skill | Use when |
 |---|---|---|
-| start | `gandalf:setup-project` | One-time setup that prepares a repository for the Gandalf workflow - creates docs/ folders, a standards.md drafted from the real codebase, and a CLAUDE.md block. Use when a repo has no docs/ structure or the user says "set up gandalf here". |
+| start | `gandalf:setup-project` | One-time setup that prepares a repository for the Gandalf workflow - creates docs/ folders, a standards.md drafted from the real codebase, and an AGENTS.md block that Claude Code, Cursor and Codex all read. Use when a repo has no docs/ structure or the user says "set up gandalf here". |
 | start | `gandalf:workflow` | Start here for any software task in a project that uses Gandalf. Maps the request to the right phase and skill (scope, grill, design, plan, build, review, QA, deploy, update). Use when unsure which skill applies or when starting new work. |
 | shape | `gandalf:grill` | Relentless, structured interview that stress-tests a plan, design, scope or idea until nothing is silently assumed. Use when the user says "grill me", wants to pressure-test a decision, or before committing to a design or spec. |
 | shape | `gandalf:scope` | Write a one-page spec that defines scope - problem, users, acceptance criteria, non-goals, non-functional requirements, risks. Saves to docs/specs/. Use when an ask needs a written agreement on what "done" means before planning or building. |
@@ -33,6 +33,7 @@ Every skill available in a project that installs Gandalf, in workflow order. Sta
 | ship | `gandalf:deploy-check` | Pre-deployment readiness check - gates green, migrations safe and ordered, config and secrets present, feature flags, backwards compatibility, observability, rollout and rollback plan, comms. Produces a go/no-go with evidence. Use before any release or production deploy. |
 | ship | `superpowers:finishing-a-development-branch` | Merge, PR or clean up a finished branch |
 | communicate | `gandalf:update` | Write a status or change update shaped for its audience - exec, PM/PO, QA, DevOps, UI/UX or engineering - from specs, PRs, tickets and the conversation. Use when someone outside the code needs to know what changed, what's at risk, or what's needed from them. |
+| learn | `gandalf:retro` | Turn repeated agent mistakes into checks. Reads a session, recent commits, reverts and review comments, groups the mistakes into classes, and fixes each at the highest level that works (structure, types, a check, a test, then words). Use after a rough session or when you keep correcting the same thing. |
 
 ## Agents
 

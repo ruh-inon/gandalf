@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate'];
+const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate', 'learn'];
 
 function fm(file) {
   const m = fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---/);
@@ -53,6 +53,11 @@ for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
     }
   });
 }
+
+test('always-on rules stay short', () => {
+  const n = words(path.join(ROOT, 'hooks', 'rules.md'));
+  assert.ok(n <= 250, `hooks/rules.md loads in every session; keep it under 250 words (has ${n})`);
+});
 
 test('skills referenced as gandalf:<name> exist', () => {
   const skills = new Set(fs.readdirSync(path.join(ROOT, 'skills')));

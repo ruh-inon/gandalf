@@ -8,16 +8,18 @@ phase: review
 
 Two-axis idea and smell baseline adapted from mattpocock/skills `code-review` (MIT).
 
-## 1. Pin the diff
+## 1. Pin the diff and size it
 
 Get the base from the user or the PR (default: merge-base with the main branch). Run `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`. Stop early if the ref is bad or the diff is empty. Read changed files in full around each hunk.
 
-Then run the floor guard from the repo root: `node <this skill's folder>/floor-guard.js --base <base>` (`floor-guard.js` sits next to this file). It flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches, loosened thresholds and new ignore entries. Each finding is fixed or gets a written reason in the review. Exit 2 means it couldn't run; say so.
+Run the floor guard from the repo root: `node <this skill's folder>/floor-guard.js --base <base>` (`floor-guard.js` sits next to this file). It flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches, loosened thresholds and new ignore entries. Each finding is fixed or gets a written reason. Exit 2 means it couldn't run; say so.
+
+**Light mode** when the diff touches 2 files or fewer, under 50 changed lines, and nothing in auth, payments, data access, migrations, config or CI: review all four axes yourself in one pass and skip the fan-out. Otherwise run the full panel.
 
 ## 2. Find the sources
 
 - **Spec:** a spec, ticket or ADR linked from the PR, commit messages or branch name, else `docs/specs/`. If none, say "no spec" and skip that axis.
-- **Standards:** `docs/standards.md`, `CLAUDE.md`, `CONTRIBUTING.md`, and lint config (skip what tooling already enforces).
+- **Standards:** `docs/standards.md`, `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, and lint config (skip what tooling already enforces).
 
 ## 3. Dispatch in parallel
 
@@ -30,13 +32,15 @@ Run each axis in its own fresh-context subagent, all at once. Brief each with th
 | `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
 | `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |
 
-Claude Code and Cursor load these as plugin agents. In Codex, spawn a subagent per axis and give it `../../agents/<name>.md` as its brief. With no subagents at all, run the axes yourself one at a time and say so in the report.
+Claude Code and Cursor load these as plugin agents. In Codex, spawn a subagent per axis and give it `../../agents/<name>.md` as its brief. With no subagents at all, run the axes yourself one at a time and say so.
 
 Also check yourself, by blast radius: data integrity and migrations, transactions mixed with remote calls, concurrency, resource leaks, performance (N+1 queries, unbounded loops or results), API backwards compatibility, observability of new failure paths.
 
+**High stakes** (auth, payments, migrations, data deletes, anything irreversible): add one more fresh subagent with only the diff and the spec, told to prove the change unsafe. Stop after two rounds or when it finds nothing new. With the user's OK, run the same brief through another vendor's model for an independent opinion.
+
 ## 4. Verify and report
 
-Verify every agent finding against the code; drop what you can't state as "this input -> this wrong outcome". Then report:
+Rank each finding's evidence: said so < file:line < walked the failing path < ran it < reproduced it. Drop anything below file:line or that you can't state as "this input -> this wrong outcome". Name the one fact the change is safe because of, and how strongly you proved it. Then report:
 
 - **Verdict:** ready to merge, merge after fixes, or needs rework.
 - **Blocking** (correctness, security, data loss, contract break), then **Should fix**, then **Nits**. Each with file:line and a concrete fix.
@@ -45,11 +49,7 @@ Verify every agent finding against the code; drop what you can't state as "this 
 
 ## Coaching mode (a teammate's PR)
 
-When the author is someone else, keep the same findings but:
-- Separate **blocking** from **teachable**; explain the why behind each teachable point and link the standard or an example.
-- Ask questions where intent is unclear instead of asserting.
-- Match depth to their level if known (more explanation for juniors, more trade-off discussion for staff).
-- Draft the comments; never post them to GitHub unless the user asks.
+Same findings, but separate **blocking** from **teachable** and explain the why behind each teachable point with a link to the standard or an example. Ask where intent is unclear instead of asserting. Match depth to their level. Draft the comments; never post them unless the user asks.
 
 ## Rules
 

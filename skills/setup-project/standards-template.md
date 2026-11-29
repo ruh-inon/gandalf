@@ -34,3 +34,13 @@ The rules Gandalf's review and standards-check skills hold this repo to. Keep it
 - AuthN/AuthZ approach:
 - Data classification and PII handling:
 - Dependency policy:
+
+## Definition of Done
+The same list for every change; acceptance criteria live in the spec. Trim it to what this team means by done.
+- [ ] Gates green: `<build>`, `<test>`, `<lint>`; floor guard clean or each finding justified
+- [ ] Tests cover the new behaviour and its failure paths
+- [ ] Reviewed; blocking findings fixed
+- [ ] Errors handled and logged with context; no secrets in code, logs or fixtures
+- [ ] Docs updated where behaviour changed (spec, ADR, runbook, API docs)
+- [ ] Observable in production (logs or metrics show it working)
+- [ ] Backwards compatible, or the migration and rollback are written
