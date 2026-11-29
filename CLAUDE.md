@@ -40,5 +40,5 @@ Run on this repo, `floor-guard.js` flags its own patterns and test fixtures. Tha
 
 1. `skills/<name>/SKILL.md` with `name`, `description`, `phase` frontmatter. A skill only a human should start gets `disable-model-invocation: true` plus `agents/openai.yaml` with `allow_implicit_invocation: false` (Codex).
 2. End it with a `Next:` line naming the following skill.
-3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`.
+3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`, and to `GUIDE.md` if people call it directly.
 4. `npm run check`, then commit `feat(skill/<name>): ...`.

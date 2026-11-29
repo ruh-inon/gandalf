@@ -12,6 +12,8 @@ Gandalf is built **on top of [obra/superpowers](https://github.com/obra/superpow
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
 | Index | [`SKILLS.md`](SKILLS.md): every skill, when to use it, in workflow order |
 
+**New here?** Read the [user guide](GUIDE.md): where to start, how to use it day to day, and what the guards do.
+
 ## Install
 
 ### Claude Code

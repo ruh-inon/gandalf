@@ -16,6 +16,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds, looser lint, type or test config, and CI steps allowed to fail). Changes to rule files (AGENTS.md, CLAUDE.md, standards, CODEOWNERS, CI, agent settings) are flagged for a human, as Claude Ship does. `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.
 - Definition of Done section in the standards template; `deploy-check` holds releases to it.
+- `GUIDE.md`: a plain-English user guide covering where to start, daily use, and what the guards do.
 - Two always-on rules: check official docs for new framework versions, and rank evidence.
 - ADR 0001 and the new-skill bar in `CLAUDE.md`.
 

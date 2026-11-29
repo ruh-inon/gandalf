@@ -96,6 +96,8 @@ test('skills referenced as gandalf:<name> exist', () => {
     ...fs.readdirSync(path.join(ROOT, 'skills')).map((d) => path.join(ROOT, 'skills', d, 'SKILL.md')),
     ...fs.readdirSync(path.join(ROOT, 'agents')).map((f) => path.join(ROOT, 'agents', f)),
     path.join(ROOT, 'hooks', 'rules.md'),
+    path.join(ROOT, 'README.md'),
+    path.join(ROOT, 'GUIDE.md'),
   ];
   for (const f of files) {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/gandalf:([a-z0-9-]+)/g)) {
@@ -113,3 +115,17 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
     assert.strictEqual(meta.readonly, 'true', 'readonly: true (Cursor has no tools: field)');
   });
 }
+
+test('GUIDE.md names every skill and every guard rule', () => {
+  // The guide is what teammates read first; a new or renamed skill or rule must show up there.
+  const guide = fs.readFileSync(path.join(ROOT, 'GUIDE.md'), 'utf8');
+  for (const skill of fs.readdirSync(path.join(ROOT, 'skills'))) {
+    assert.ok(guide.includes(`\`${skill}\``), `GUIDE.md never mentions the ${skill} skill`);
+  }
+  for (const script of ['guard-bash.js', 'guard-edit.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', script), 'utf8');
+    for (const [, id] of src.matchAll(/\bid: '([a-z-]+)'/g)) {
+      assert.ok(guide.includes(`\`${id}\``), `GUIDE.md never names the ${id} rule from ${script}`);
+    }
+  }
+});
