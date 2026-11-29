@@ -53,29 +53,44 @@ function newText(ti) {
   return parts.join('\n');
 }
 
-// Codex apply_patch: "*** Add File: p" / "*** Update File: p" / "*** Move to: p" headers, added lines start with "+".
+// The text being replaced, when the edit says (Edit, MultiEdit). null for a full write.
+function oldText(ti) {
+  const parts = [];
+  if (typeof ti.old_string === 'string') parts.push(ti.old_string);
+  if (typeof ti.old_str === 'string') parts.push(ti.old_str);
+  for (const e of Array.isArray(ti.edits) ? ti.edits : []) {
+    if (e && typeof (e.old_string ?? e.old_str) === 'string') parts.push(e.old_string ?? e.old_str);
+  }
+  return parts.length ? parts.join('\n') : null;
+}
+
+// Codex apply_patch: "*** Add File: p" / "*** Update File: p" / "*** Move to: p" headers,
+// added lines start with "+", removed lines with "-".
 function parsePatch(patch) {
   const files = [];
   let cur = null;
   for (const line of patch.split(/\r?\n/)) {
     const h = line.match(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/) || line.match(/^\*\*\* Move to: (.+)$/);
     if (h) {
-      cur = { file: h[1].trim(), lines: [] };
+      cur = { file: h[1].trim(), added: [], removed: [] };
       files.push(cur);
     } else if (cur && line.startsWith('+')) {
-      cur.lines.push(line.slice(1));
+      cur.added.push(line.slice(1));
+    } else if (cur && line.startsWith('-')) {
+      cur.removed.push(line.slice(1));
     }
   }
-  return files.map((f) => ({ file: f.file, text: f.lines.join('\n') }));
+  return files.map((f) => ({ file: f.file, text: f.added.join('\n'), old: f.removed.join('\n') }));
 }
 
-// Every file an edit touches, with the new text written to it: [{ file, text }].
+// Every file an edit touches: [{ file, text, old }]. text is the new content; old is what it
+// replaces, or null for a full write (read the file on disk if you need a baseline).
 function fileEdits(input) {
   const ti = input.tool_input || {};
   const patch = [ti.command, ti.patch, ti.input].find((v) => typeof v === 'string' && /\*\*\* Begin Patch/.test(v));
   if (patch) return parsePatch(patch);
   const file = PATH_KEYS.map((k) => ti[k]).find((v) => typeof v === 'string') || input.file_path || '';
-  return [{ file, text: newText(ti) }];
+  return [{ file, text: newText(ti), old: oldText(ti) }];
 }
 
 // What a rule's decision becomes in this tool. `kind` is 'shell' or 'edit'.

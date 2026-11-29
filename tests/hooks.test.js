@@ -75,6 +75,23 @@ test('claude guard-edit: reads Edit, MultiEdit and NotebookEdit inputs, ignores 
   assert.strictEqual(edit({ file_path: 'a.js', old_string: 'AKIAABCDEFGHIJKLMNOP', new_string: 'process.env.KEY' }), null);
 });
 
+test('claude guard-edit: weakened-check asks only when a silencer or skip is new', () => {
+  assert.strictEqual(decision(edit({ file_path: 'src/a.ts', content: '// @ts-ignore\nfoo();' })), 'ask');
+  assert.match(verdict(edit({ file_path: 't/a.test.js', new_string: "it.skip('x', f)", old_string: "it('x', f)" })).reason, /js-skip/);
+  assert.strictEqual(decision(edit({ file_path: 'A.java', new_string: '@Disabled\nvoid t() {}', old_string: 'void t() {}' })), 'ask');
+  assert.strictEqual(edit({ file_path: 'a.ts', old_string: '// eslint-disable-next-line\nx()', new_string: '// eslint-disable-next-line\ny()' }), null, 'marker already there');
+  assert.strictEqual(edit({ file_path: 'A.java', content: '@SuppressWarnings("unchecked")\nclass A {}' }), null, '@SuppressWarnings is deliberately allowed');
+  assert.strictEqual(edit({ file_path: 'a.ts', content: '// @ts-ignore\nfoo();' }, { GANDALF_DISABLED: 'weakened-check' }), null);
+});
+
+test('claude guard-edit: a full rewrite keeps markers that were already on disk', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-edit-'));
+  const file = path.join(dir, 'a.py');
+  fs.writeFileSync(file, 'import x  # noqa\n');
+  assert.strictEqual(edit({ file_path: file, content: 'import x  # noqa\nimport y\n' }), null);
+  assert.strictEqual(decision(edit({ file_path: file, content: 'import x  # noqa\nimport y  # noqa\n' })), 'ask');
+});
+
 test('claude output shape', () => {
   const out = bash('git push --force');
   assert.strictEqual(out.hookSpecificOutput.hookEventName, 'PreToolUse');
@@ -102,6 +119,12 @@ test('cursor guard-edit: preToolUse has no ask, so env edits deny and lint confi
   assert.strictEqual(lint.permission, 'ask', 'warning rides on ask, which Cursor lets through with the note');
   assert.doesNotMatch(lint.agent_message, /can't pause/);
   assert.strictEqual(cursorEdit({ file_path: '/r/a.ts', contents: 'export {}' }), null);
+});
+
+test('cursor guard-edit: weakened-check warns through ask', () => {
+  const out = cursorEdit({ file_path: 'a.ts', contents: '/* eslint-disable */\nx();' });
+  assert.strictEqual(out.permission, 'ask');
+  assert.match(out.agent_message, /eslint-disable/);
 });
 
 test('cursor guard-edit: unknown edit tool fields are still scanned for secrets', () => {
@@ -133,6 +156,7 @@ test('codex guard-edit: apply_patch added lines and file headers are checked', (
   assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', '-const k = "AKIAABCDEFGHIJKLMNOP";', '+const k = process.env.K;')), null, 'removed lines are not new content');
   assert.strictEqual(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+rules: {}')), null, 'warn-only rules stay silent on Codex');
   assert.strictEqual(codexPatch(patch('*** Add File: src/ok.ts', '+export const a = 1;')), null);
+  assert.strictEqual(codexPatch(patch('*** Update File: t/test_a.py', '@@', '+@pytest.mark.skip', '+def test_a(): pass')), null, 'weakened-check is warn-only, silent on Codex');
 });
 
 // --- Detection, session start, fail-open --------------------------------------
