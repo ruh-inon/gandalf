@@ -30,6 +30,7 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 | Glossary and domain-modeling skills | Matt | Candidate for DDD-heavy repos only |
 | poteto-mode, the principle skills, model panels, formal verification | pstack | One person's high-autonomy style; three frontier models per review |
 | Handoff, pause, session pickup | all three | This is the memory bank, designed separately |
+| PR-side agents: auto-fix on push, policy-based auto-approval (Claude Ship, Nov 2026) | Anthropic | They run server-side against GitHub rules; a local plugin can't hold that gate. Approval stays with people. Use Claude Ship itself if a team wants it |
 
 ## Consequences
 

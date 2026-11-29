@@ -23,6 +23,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 
 - Templates moved into the skill that uses them; skill text no longer names `${CLAUDE_PLUGIN_ROOT}`.
 - `setup-project` writes the Gandalf block to `AGENTS.md`, adds `@AGENTS.md` to an existing `CLAUDE.md` (Claude Code skips `AGENTS.md` when there is one), and moves an older block out of `CLAUDE.md`.
+- `code-review` reads the standards from the base branch, so a diff can't loosen the rules it's judged by, and merges duplicate findings across reviewers. `deploy-check` wants the review on the exact commit being deployed. Both borrowed from Claude Ship.
 - When several hook rules match, the strictest decision wins, and every reason is shown.
 - `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
