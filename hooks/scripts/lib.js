@@ -105,25 +105,39 @@ function write(obj) {
   process.stdout.write(JSON.stringify(obj));
 }
 
-// decision: 'deny' | 'ask' | 'warn'. Exits the process when it writes a decision.
-function emit(h, decision, reason, fellBack) {
-  const msg = `[gandalf] ${reason}${fellBack && decision === 'deny' ? NO_ASK : ''}`;
+// The project folder the tool is working in. Plugin hooks may run from the plugin's own folder
+// (Cursor does), so relative paths must resolve against the input's cwd, not process.cwd().
+function projectDir(input) {
+  if (typeof input.cwd === 'string' && input.cwd) return input.cwd;
+  const roots = Array.isArray(input.workspace_roots) ? input.workspace_roots.filter((r) => typeof r === 'string') : [];
+  return roots[0] || process.cwd();
+}
+
+const RANK = { deny: 3, ask: 2, warn: 1 };
+
+// Turn every matched rule into one answer: the strictest decision wins, and its reasons are joined.
+// hits: [{ rule: { id, decision, fallback }, reason }]. kind: 'shell' | 'edit'. Exits when it writes.
+function verdict(h, kind, hits) {
+  if (!hits.length) return;
+  const resolved = hits.map(({ rule, reason }) => {
+    const decision = effective(h, kind, rule.decision, rule.fallback || 'deny');
+    return { decision, reason, fellBack: decision !== rule.decision };
+  });
+  const top = Math.max(...resolved.map((r) => RANK[r.decision]));
+  const chosen = resolved.filter((r) => RANK[r.decision] === top);
+  const decision = chosen[0].decision;
+  const reasons = [...new Set(chosen.map((r) => r.reason))].join(' ');
+  const msg = `[gandalf] ${reasons}${decision === 'deny' && chosen.some((r) => r.fellBack) ? NO_ASK : ''}`;
   if (h === 'cursor') {
-    // Cursor doesn't enforce ask on preToolUse, so a warning goes out as ask: the edit proceeds with the note.
+    // Cursor doesn't enforce ask on preToolUse yet, so a warning goes out as ask: the edit proceeds.
     write({ permission: decision === 'warn' ? 'ask' : decision, user_message: msg, agent_message: msg });
   } else if (decision === 'warn') {
-    return; // Codex has no ask and no warning channel here; floor-guard catches it at review.
+    // Codex: no ask, but it shows systemMessage to the user and additionalContext to the model without blocking.
+    write({ systemMessage: msg, hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: msg } });
   } else {
     write({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: msg } });
   }
   process.exit(0);
-}
-
-// Apply one matched rule: rule = { id, decision, reason, fallback }.
-function decide(h, kind, rule, reason = rule.reason) {
-  const fallback = rule.fallback || 'deny';
-  const d = effective(h, kind, rule.decision, fallback);
-  emit(h, d, reason, d !== rule.decision);
 }
 
 function sessionContext(h, text) {
@@ -147,5 +161,5 @@ function safe(fn) {
 }
 
 module.exports = {
-  readInput, harness, shellCommand, fileEdits, parsePatch, effective, decide, sessionContext, disabled, safe,
+  readInput, harness, shellCommand, fileEdits, parsePatch, projectDir, effective, verdict, sessionContext, disabled, safe,
 };

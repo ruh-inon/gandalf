@@ -1,5 +1,5 @@
 'use strict';
-const { readInput, harness, shellCommand, decide, disabled, safe } = require('./lib');
+const { readInput, harness, shellCommand, verdict, disabled, safe } = require('./lib');
 
 // Where a tool can't ask (Codex), every "ask" here falls back to deny with a reason.
 const RULES = [
@@ -18,7 +18,6 @@ safe(() => {
   const h = harness(input);
   const cmd = shellCommand(input);
   if (!cmd) return;
-  for (const rule of RULES) {
-    if (!disabled(rule.id) && rule.re.test(cmd)) decide(h, 'shell', rule);
-  }
+  const hits = RULES.filter((rule) => !disabled(rule.id) && rule.re.test(cmd)).map((rule) => ({ rule, reason: rule.reason }));
+  verdict(h, 'shell', hits);
 });

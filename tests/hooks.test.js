@@ -154,9 +154,44 @@ test('codex guard-edit: apply_patch added lines and file headers are checked', (
   assert.strictEqual(decision(codexPatch(patch('*** Update File: .env', '@@', '-A=1', '+A=2'))), 'deny');
   assert.strictEqual(decision(codexPatch(patch('*** Update File: src/a.js', '*** Move to: .env.prod', '@@', '+B=1'))), 'deny');
   assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', '-const k = "AKIAABCDEFGHIJKLMNOP";', '+const k = process.env.K;')), null, 'removed lines are not new content');
-  assert.strictEqual(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+rules: {}')), null, 'warn-only rules stay silent on Codex');
   assert.strictEqual(codexPatch(patch('*** Add File: src/ok.ts', '+export const a = 1;')), null);
-  assert.strictEqual(codexPatch(patch('*** Update File: t/test_a.py', '@@', '+@pytest.mark.skip', '+def test_a(): pass')), null, 'weakened-check is warn-only, silent on Codex');
+});
+
+test('codex guard-edit: warn-only rules warn the user and the model without blocking', () => {
+  for (const p of [patch('*** Update File: eslint.config.js', '@@', '+rules: {}'), patch('*** Update File: t/test_a.py', '@@', '+@pytest.mark.skip', '+def test_a(): pass')]) {
+    const out = codexPatch(p);
+    assert.match(out.systemMessage, /^\[gandalf\] /);
+    assert.strictEqual(out.hookSpecificOutput.additionalContext, out.systemMessage);
+    assert.strictEqual(out.hookSpecificOutput.permissionDecision, undefined, 'never blocks');
+  }
+});
+
+// --- One answer per call ---------------------------------------------------------
+test('the strictest rule wins when several match', () => {
+  const out = verdict(edit({ file_path: '/r/.env.local', content: 'KEY=AKIAABCDEFGHIJKLMNOP' }));
+  assert.strictEqual(out.decision, 'deny', 'a secret in an env file is denied, not just asked');
+  assert.doesNotMatch(out.reason, /Confirm first/, 'only the deny reasons are shown');
+  const both = verdict(bash('git push --force origin main'));
+  assert.strictEqual(both.decision, 'deny');
+  const multi = verdict(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+x', '*** Add File: k.js', '+AKIAABCDEFGHIJKLMNOP')));
+  assert.strictEqual(multi.decision, 'deny', 'a later file in the same patch still counts');
+});
+
+test('guard-edit resolves relative paths against the project, not the hook folder', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-proj-'));
+  fs.writeFileSync(path.join(dir, 'a.py'), 'import x  # noqa\n');
+  const keep = { file_path: 'a.py', contents: 'import x  # noqa\nimport y\n' };
+  assert.strictEqual(exec('guard-edit.js', { tool_name: 'Write', tool_input: keep, cwd: dir }, { harness: 'cursor' }), null);
+  assert.strictEqual(exec('guard-edit.js', { tool_name: 'Write', tool_input: keep, workspace_roots: [dir] }, { harness: 'cursor' }), null);
+});
+
+test('guard-edit never blocks reading a FIFO as the baseline', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-fifo-'));
+  const fifo = path.join(dir, 'pipe.ts');
+  spawnSync('mkfifo', [fifo]);
+  const started = Date.now();
+  assert.strictEqual(decision(edit({ file_path: fifo, content: '// @ts-ignore\nx();' })), 'ask');
+  assert.ok(Date.now() - started < 5000, 'returned promptly');
 });
 
 // --- Detection, session start, fail-open --------------------------------------
