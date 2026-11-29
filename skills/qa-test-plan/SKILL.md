@@ -6,7 +6,7 @@ phase: qa
 
 # QA test plan
 
-Output: `docs/qa/<slug>-test-plan.md` from `${CLAUDE_PLUGIN_ROOT}/templates/test-plan.md`.
+Output: `docs/qa/<slug>-test-plan.md` from `test-plan-template.md` next to this file.
 
 ## Steps
 

@@ -1,6 +1,6 @@
 # CLAUDE.md - gandalf
 
-This repo is a Claude Code plugin (skills, agents, hooks, templates). No application code. Many project repos consume it, so names must be plain and obvious to any reader or model.
+This repo is a Claude Code plugin (skills, agents, hooks). Each template lives in the skill folder that uses it. No application code. Many project repos consume it, so names must be plain and obvious to any reader or model.
 
 ## What must stay true
 
@@ -9,8 +9,9 @@ This repo is a Claude Code plugin (skills, agents, hooks, templates). No applica
 3. **Project-agnostic.** No project names, stacks or paths baked in. Project specifics live in each project's `docs/standards.md` and `CLAUDE.md`.
 4. **Plain names.** kebab-case, verb or noun that says what it does (`code-review`, `gap-check`). Folder name equals `name:`. Every skill has a `phase:`.
 5. **Hooks fail open and stay fast.** Any error exits 0; no network; every rule has a test in `tests/hooks.test.js`.
-6. **SKILLS.md is generated.** Never edit it by hand; run `npm run index`.
-7. **Versioned.** `plugin.json`, `marketplace.json` and `package.json` carry the same version, with a `CHANGELOG.md` entry. New skill/agent/hook rule = minor; wording fix = patch; rename or removal = major.
+6. **Tool-neutral skill text.** Never write `${CLAUDE_PLUGIN_ROOT}` or a tool-specific tool name in a skill. Refer to files "next to this file" and to reviewers as fresh-context subagents, with the Codex fallback (`../../agents/<name>.md` as the brief).
+7. **SKILLS.md is generated.** Never edit it by hand; run `npm run index`.
+8. **Versioned.** `plugin.json`, `marketplace.json` and `package.json` carry the same version, with a `CHANGELOG.md` entry. New skill/agent/hook rule = minor; wording fix = patch; rename or removal = major.
 
 ## Commands
 

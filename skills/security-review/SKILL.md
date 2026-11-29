@@ -18,7 +18,7 @@ Pick the mode from the request: **threat-model** for a design or a new flow, **a
 ## Audit mode
 
 1. **Scope.** For a diff: `git diff <base>...HEAD`. For a module or service: map its entry points first.
-2. **Dispatch** the `gandalf:security-reviewer` agent with the scope and the file list. For a large scope, split by area and run agents in parallel.
+2. **Dispatch** the security reviewer in a fresh-context subagent (the `gandalf:security-reviewer` agent; in Codex, brief a subagent with `../../agents/security-reviewer.md`) with the scope and the file list. For a large scope, split by area and run them in parallel.
 3. **Check at least:**
    - Authentication and authorization on every entry point. Authz checked server-side, per object (IDOR).
    - Input handling: injection (SQL, command, template, path), deserialization, SSRF, file upload.

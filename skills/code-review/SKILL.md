@@ -19,14 +19,16 @@ Get the base from the user or the PR (default: merge-base with the main branch).
 
 ## 3. Dispatch in parallel
 
-One message, several Agent calls, each with the diff range, the changed file list and its sources:
+Run each axis in its own fresh-context subagent, all at once. Brief each with the diff range, the changed file list and its sources, never your own reasoning:
 
-| Agent | Axis |
+| Reviewer | Axis |
 |---|---|
 | `gandalf:standards-reviewer` | Follows docs/standards.md, patterns, layering, naming, error handling; code smells as judgement calls |
 | `gandalf:spec-reviewer` | Every AC implemented and tested; nothing extra or missing (implementation gaps) |
 | `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
 | `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |
+
+Claude Code and Cursor load these as plugin agents. In Codex, spawn a subagent per axis and give it `../../agents/<name>.md` as its brief. With no subagents at all, run the axes yourself one at a time and say so in the report.
 
 Also check yourself, by blast radius: data integrity and migrations, transactions mixed with remote calls, concurrency, resource leaks, performance (N+1 queries, unbounded loops or results), API backwards compatibility, observability of new failure paths.
 

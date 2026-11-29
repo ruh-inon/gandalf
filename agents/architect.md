@@ -2,6 +2,7 @@
 name: architect
 description: Read-only architecture advisor. Given a problem, spec or design draft, it maps the forces, proposes 2-3 options with trade-offs (cost, 10x/100x scale, failure modes, security, operability, reversibility) and recommends one. Use from gandalf:design for big or contested decisions.
 tools: Read, Grep, Glob, Bash
+readonly: true
 model: opus
 ---
 

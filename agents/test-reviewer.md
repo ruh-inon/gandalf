@@ -2,6 +2,7 @@
 name: test-reviewer
 description: Read-only reviewer of tests in a change - do they prove the behaviour, cover edge and failure paths, stay deterministic and fast, and test through stable seams. Use from gandalf:code-review.
 tools: Read, Grep, Glob, Bash
+readonly: true
 model: sonnet
 ---
 

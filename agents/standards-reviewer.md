@@ -2,6 +2,7 @@
 name: standards-reviewer
 description: Read-only reviewer that checks code against the project's documented standards, architecture patterns and layering rules (docs/standards.md, CLAUDE.md, ADRs), plus a small code-smell baseline as judgement calls. Use from gandalf:code-review and gandalf:standards-check.
 tools: Read, Grep, Glob, Bash
+readonly: true
 model: sonnet
 ---
 

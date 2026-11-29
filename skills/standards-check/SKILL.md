@@ -11,7 +11,7 @@ For a single diff, use `gandalf:code-review` instead. This skill looks at code a
 ## Steps
 
 1. **Load the rules.** `docs/standards.md`, `CLAUDE.md`, ADRs that set patterns, and lint or architecture-test config. If `docs/standards.md` is missing, offer `gandalf:setup-project` first.
-2. **Set the scope** with the user: a path, a module, a service or the whole repo. For a large scope, split by module and dispatch `gandalf:standards-reviewer` agents in parallel.
+2. **Set the scope** with the user: a path, a module, a service or the whole repo. For a large scope, split by module and run `gandalf:standards-reviewer` subagents in parallel (in Codex, brief each with `../../agents/standards-reviewer.md`).
 3. **Check structure first:** module boundaries and dependency direction, layering (e.g. domain not importing infrastructure), where business logic lives, shared-code abuse, cyclic dependencies.
 4. **Then patterns:** error handling, validation location, transactions, config and secrets, logging and metrics, API conventions, testing approach, naming.
 5. **Measure drift, don't nitpick.** Group findings by rule and count occurrences. Show two or three representative file:line examples each.

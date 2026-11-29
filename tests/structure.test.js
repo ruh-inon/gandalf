@@ -38,8 +38,18 @@ for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
     assert.ok(PHASES.includes(meta.phase), `phase must be one of ${PHASES.join(', ')}`);
     assert.ok(words(file) <= 700, `skill under 700 words (has ${words(file)})`);
     const body = fs.readFileSync(file, 'utf8');
-    for (const t of body.matchAll(/templates\/([\w.-]+)/g)) {
-      assert.ok(fs.existsSync(path.join(ROOT, 'templates', t[1])), `missing template ${t[1]}`);
+    assert.ok(!/CLAUDE_PLUGIN_ROOT|templates\//.test(body), 'skill text must be tool-neutral: refer to files next to SKILL.md');
+    const skillDir = path.join(ROOT, 'skills', dir);
+    // Files a skill names (`x-template.md`, `x.js`, `../other/x`) must exist next to it.
+    for (const [, ref] of body.matchAll(/`([^`\s<>]+)`/g)) {
+      const local = !ref.includes('/') && /(-template\.md|-block\.md|\.js|\.json|\.ya?ml)$/.test(ref);
+      if (local || ref.startsWith('../')) {
+        assert.ok(fs.existsSync(path.join(skillDir, ref)), `${dir} names missing file ${ref}`);
+      }
+    }
+    // And every file shipped in the skill folder is named by it (no orphans).
+    for (const f of fs.readdirSync(skillDir).filter((f) => f !== 'SKILL.md' && f !== 'agents')) {
+      assert.ok(body.includes(f), `${dir}/${f} is never referenced by its SKILL.md`);
     }
   });
 }
@@ -65,6 +75,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
     assert.strictEqual(meta.name, f.replace(/\.md$/, ''));
     assert.ok(meta.description && meta.description.length <= 350);
     assert.ok(!/\b(Write|Edit)\b/.test(meta.tools || ''), 'reviewer agents are read-only');
+    assert.strictEqual(meta.readonly, 'true', 'readonly: true (Cursor has no tools: field)');
   });
 }
 

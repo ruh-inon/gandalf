@@ -6,7 +6,7 @@ phase: plan
 
 # Tickets
 
-Output: one file per ticket, `docs/tickets/T-NNNN-<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`, plus an ordered list with dependencies in the reply.
+Output: one file per ticket, `docs/tickets/T-NNNN-<slug>.md` from `ticket-template.md` next to this file, plus an ordered list with dependencies in the reply.
 
 ## Steps
 

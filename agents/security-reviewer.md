@@ -2,6 +2,7 @@
 name: security-reviewer
 description: Read-only security auditor for a diff, module or service - authn/z, injection, SSRF, secrets, data exposure, crypto, dependencies and CI supply chain. Every finding is verified and stated as input -> wrong outcome. Use from gandalf:security-review and gandalf:code-review.
 tools: Read, Grep, Glob, Bash
+readonly: true
 model: opus
 ---
 

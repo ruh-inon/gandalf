@@ -2,6 +2,7 @@
 name: spec-reviewer
 description: Read-only reviewer that traces a spec's acceptance criteria and non-functional requirements to code and tests, and reports gaps - missing, partial, untested, diverged or out-of-scope behaviour. Use from gandalf:code-review and gandalf:gap-check.
 tools: Read, Grep, Glob, Bash
+readonly: true
 model: sonnet
 ---
 

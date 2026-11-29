@@ -6,7 +6,7 @@ phase: shape
 
 # Scope a feature
 
-Output: `docs/specs/YYYY-MM-DD-<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`.
+Output: `docs/specs/YYYY-MM-DD-<slug>.md` from `spec-template.md` next to this file.
 
 ## Steps
 

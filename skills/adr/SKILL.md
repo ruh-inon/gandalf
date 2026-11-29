@@ -6,7 +6,7 @@ phase: design
 
 # Architecture Decision Record
 
-Output: `docs/adr/NNNN-<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/templates/adr.md`. Use the repo's existing ADR folder and format if it has one.
+Output: `docs/adr/NNNN-<slug>.md` from `adr-template.md` next to this file. Use the repo's existing ADR folder and format if it has one.
 
 ## Steps
 

@@ -6,7 +6,7 @@ phase: design
 
 # Design
 
-Output: `docs/design/YYYY-MM-DD-<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/templates/design.md`. For a big or contested decision, dispatch the `gandalf:architect` agent for a second opinion and reconcile.
+Output: `docs/design/YYYY-MM-DD-<slug>.md` from `design-template.md` next to this file. For a big or contested decision, get a second opinion from the architect reviewer in a fresh-context subagent (the `gandalf:architect` agent; in Codex, brief a subagent with `../../agents/architect.md`) and reconcile.
 
 ## Steps
 
