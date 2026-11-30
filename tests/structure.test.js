@@ -123,6 +123,13 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
     assert.ok(meta.description && meta.description.length <= 350);
     assert.ok(!/\b(Write|Edit)\b/.test(meta.tools || ''), 'reviewer agents are read-only');
     assert.strictEqual(meta.readonly, 'true', 'readonly: true (Cursor has no tools: field)');
+    const file = path.join(ROOT, 'agents', f);
+    assert.ok(words(file) <= 400, `agent under 400 words (has ${words(file)})`);
+    // An agent no skill dispatches never runs.
+    const skillsDir = path.join(ROOT, 'skills');
+    const dispatched = fs.readdirSync(skillsDir).some((d) =>
+      fs.readFileSync(path.join(skillsDir, d, 'SKILL.md'), 'utf8').includes(`gandalf:${meta.name}\``));
+    assert.ok(dispatched, `no skill dispatches gandalf:${meta.name}`);
   });
 }
 

@@ -41,7 +41,7 @@ codex plugin marketplace add "$PWD"                                        # Cod
 
 - **Word limits.** A skill is under 700 words (aim for 500), a description under 350 characters, an agent under 400 words. Tests enforce the skill and description limits.
 - **Don't duplicate superpowers.** If [obra/superpowers](https://github.com/obra/superpowers) covers it, point to `superpowers:<skill>`.
-- **Project-agnostic and tool-neutral.** No project names, stacks or paths. No tool-specific variables or tool names in skill text.
+- **Project-agnostic and tool-neutral.** No project names or paths. Core skills stay stack-neutral; stack knowledge goes only in a skill named for its stack (see [ADR 0003](docs/adr/0003-stack-review-skills-in-core.md)). No tool-specific variables or tool names in skill text.
 - **Hooks fail open, stay fast and never touch the network.** Every hook rule has a test for each tool format. A new rule that asks or blocks ships as a warning for one minor version first.
 - **Generated files.** Never edit `SKILLS.md` or `rules/gandalf.mdc` by hand. Edit the skill or `hooks/rules.md`, then run `npm run index`.
 

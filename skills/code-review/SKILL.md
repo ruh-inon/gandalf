@@ -31,8 +31,9 @@ Run each axis in its own fresh-context subagent, all at once. Brief each with th
 | `gandalf:spec-reviewer` | Every AC implemented and tested; nothing extra or missing (implementation gaps) |
 | `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
 | `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |
+| `gandalf:java-spring-hexagonal-reviewer` | Java or Spring changes only; give it `../java-spring-hexagonal-review/checklist.md` |
 
-Claude Code and Cursor load these as plugin agents; in Codex, spawn a subagent per axis and give it `../../agents/<name>.md` as its brief. With no subagents at all, run the axes yourself one at a time and say so.
+Claude Code and Cursor load these as plugin agents; in Codex, brief a subagent per axis with `../../agents/<name>.md`. With no subagents, run the axes yourself one at a time and say so.
 
 Also check yourself, by blast radius: data integrity and migrations, transactions mixed with remote calls, concurrency, resource leaks, performance (N+1 queries, unbounded loops or results), API backwards compatibility, observability of new failure paths.
 
@@ -54,6 +55,6 @@ Same findings, but separate **blocking** from **teachable** and explain the why 
 ## Rules
 
 - Never approve or merge. That's the user's call.
-- Don't rewrite the author's code in the review; propose the change.
+- Propose changes; don't rewrite the author's code.
 
 Next: fix blocking items; `superpowers:receiving-code-review` when acting on feedback; `gandalf:deploy-check` before release.

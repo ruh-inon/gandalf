@@ -32,8 +32,8 @@ That's it. The [user guide](GUIDE.md) covers daily use, the guards and the memor
 
 | | |
 |---|---|
-| Skills | 18 Gandalf + 12 superpowers used by the workflow |
-| Agents | 5 read-only reviewers and advisors |
+| Skills | 19 Gandalf + 12 superpowers used by the workflow |
+| Agents | 6 read-only reviewers and advisors |
 | Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
 | Index | [`SKILLS.md`](SKILLS.md): every skill, when to use it, in workflow order |
@@ -95,6 +95,7 @@ Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-
 | Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise; judged against the base branch's standards) |
 | Implementation gaps | `gandalf:gap-check` |
 | Standards and patterns | `gandalf:standards-check` |
+| Java and Spring Boot | `gandalf:java-spring-hexagonal-review` (hexagonal boundaries, JPA, transactions, threading, migrations, API compatibility; `gandalf:code-review` adds it on Java diffs) |
 | QA | `gandalf:qa-test-plan`, `gandalf:qa-fix` |
 | Ship | `gandalf:deploy-check` -> `superpowers:finishing-a-development-branch` |
 | Tell people | `gandalf:update <exec|pm|po|qa|devops|ux|eng>` |
@@ -111,7 +112,7 @@ You can also just describe the task. Skills load from their descriptions.
 .codex-plugin/    Codex manifest
 .agents/plugins/  Codex marketplace (lists gandalf + superpowers)
 skills/           one folder per skill: SKILL.md, plus its template or script
-agents/           architect, security-, standards-, spec-, test-reviewer
+agents/           architect, security-, standards-, spec-, test-, java-spring-hexagonal-reviewer
 hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
 rules/            gandalf.mdc: Cursor's always-on rule, generated from hooks/rules.md
 docs/adr/         decisions about Gandalf itself

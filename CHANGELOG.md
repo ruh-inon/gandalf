@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- `java-spring-hexagonal-review` skill (phase `review`): a backend lead's review of Java and Spring Boot code. It reads the project's rules from the base branch before forming an opinion, reviews the changed lines plus what they touch, checks one file further before flagging (migrations before "missing index", the security config before "no authz", the Java version before a virtual-thread finding), and tags every finding Certain, Likely or Possible. The checklist next to it covers hexagonal boundaries, data integrity, queries, transactions around remote calls, threading and virtual threads (version-aware pinning, `ThreadLocal`, pool sizing), resource leaks, Flyway and Liquibase migration safety, API and event compatibility, security, logging and tests.
+- `java-spring-hexagonal-reviewer` agent: the same lens as a read-only reviewer.
+- [ADR 0003](docs/adr/0003-stack-review-skills-in-core.md): stack review skills ship in core, one per stack, named for the stack.
+
+### Changed
+
+- `code-review` adds the Java reviewer to its panel when a diff touches Java or Spring code.
+- `CLAUDE.md` rule 3, `CONTRIBUTING.md` and the PR template: core skills stay stack-neutral, and stack knowledge goes only in a skill named for its stack.
+
 ## [0.2.0] - 2026-11-29
 
 Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and cursor/plugins pstack ([ADR 0001](docs/adr/0001-borrow-practices-not-packs.md)), and run in Cursor and Codex as well as Claude Code.
