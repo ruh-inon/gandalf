@@ -16,6 +16,7 @@ Every skill available in a project that installs Gandalf, in workflow order. Sta
 | design | `gandalf:design` | Architecture and system design for a feature or change - restate forces, compare 2-3 real options with trade-offs and numbers, check 10x/100x scale, failure modes, security and ops cost, then recommend. Saves to memory-bank/design/. Use for anything costly to reverse. |
 | plan | `gandalf:tickets` | Break an agreed spec or plan into tickets an engineer can pick up - vertical slices with context, acceptance criteria, pitfalls and "ask if" triggers, sized to the assignee's level. Saves to memory-bank/tickets/. Use when work is handed to people rather than built by Claude. |
 | plan | `superpowers:writing-plans` | Break an agreed spec into small, verifiable implementation tasks |
+| build | `gandalf:delegate` | Keep decisions on the strong model and hand fully decided, checkable work to a cheaper one - a brief with no open choices, a check that fails first, then your own review of the diff. Use when the design is settled and what's left is mechanical, or when asked to cut model cost. Works in Claude Code, Cursor and Codex. |
 | build | `superpowers:subagent-driven-development` | Execute a plan task by task with fresh subagents and review between tasks |
 | build | `superpowers:executing-plans` | Execute a written plan in batches with checkpoints |
 | build | `superpowers:test-driven-development` | Red, green, refactor for every behaviour change |

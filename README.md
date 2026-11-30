@@ -6,7 +6,7 @@ Gandalf is built **on top of [obra/superpowers](https://github.com/obra/superpow
 
 | | |
 |---|---|
-| Skills | 17 Gandalf + 12 superpowers used by the workflow |
+| Skills | 18 Gandalf + 12 superpowers used by the workflow |
 | Agents | 5 read-only reviewers and advisors |
 | Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
@@ -66,6 +66,7 @@ Run the `setup-project` skill (`/gandalf:setup-project` in Claude Code, `/setup-
 | Threat model | `gandalf:security-review` |
 | Plan | `superpowers:writing-plans`, or `gandalf:tickets` for people |
 | Build | `superpowers:subagent-driven-development` + `superpowers:test-driven-development` |
+| Cut model cost | `gandalf:delegate` (strong model decides, a cheaper one types, you check the diff) |
 | Debug | `superpowers:systematic-debugging` |
 | Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise; judged against the base branch's standards) |
 | Implementation gaps | `gandalf:gap-check` |

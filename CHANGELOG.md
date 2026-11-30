@@ -16,6 +16,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - One hook engine for all three tools. Each rule declares what an `ask` becomes where the tool can't ask. In Codex a non-blocking rule shows a warning to you and the agent.
 - `rules/gandalf.mdc`: Cursor loads the always-on rules as a plugin rule, generated from `hooks/rules.md`.
 - `retro` skill (phase `learn`): turn repeated agent mistakes into checks.
+- `delegate` skill (phase `build`): keep decisions on the strong model and hand fully decided, checkable work to a cheaper one. A brief with no open choices, a check that fails first, a review of the real diff, and cost per accepted change. In Claude Code it names the subagent model (or uses `opusplan`); in Cursor and Codex, where a subagent's model isn't reliably honoured, it runs the saved plan in a cheaper session. Leaves per-task model choice inside a plan run to superpowers.
 - `weakened-check` hook rule: ask before an edit adds a check silencer or test skip.
 - `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds, looser lint, type or test config, and CI steps allowed to fail). Changes to rule files (AGENTS.md, CLAUDE.md, standards, CODEOWNERS, CI, agent settings) are flagged for a human, as Claude Ship does. `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.

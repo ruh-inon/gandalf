@@ -18,6 +18,7 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 | Threat model | New endpoint, integration, auth path or data flow | `gandalf:security-review` (threat-model mode) |
 | Plan | Spec is agreed, work must be broken down | `superpowers:writing-plans`; for work handed to people, `gandalf:tickets` |
 | Build | Writing code | `superpowers:subagent-driven-development` or `superpowers:executing-plans`, always with `superpowers:test-driven-development` |
+| Delegate | Design is settled and what's left is mechanical, or cost matters | `gandalf:delegate` |
 | Debug | Something is broken | `superpowers:systematic-debugging` |
 | Verify | Before claiming done | `superpowers:verification-before-completion` |
 | Review | Any diff before merge | `gandalf:code-review` (runs standards, spec, security, tests in parallel) |

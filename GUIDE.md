@@ -75,7 +75,7 @@ Whatever the size, the work gets a row in the memory bank. Features, change requ
 2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do row for it.
 3. **Design** (big changes only). `design` compares two or three options and recommends one. `adr` records the decision when it's hard to reverse, surprising, and a real trade-off.
 4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes tickets in `memory-bank/tickets/` instead, one to-do row each.
-5. **Build.** The agent works task by task, test first.
+5. **Build.** The agent works task by task, test first. Once the design is settled, `delegate` hands the mechanical edits to a cheaper model and checks the result.
 6. **Review.** `code-review` checks standards, spec gaps, security and tests in parallel, and runs the floor guard. It reads the standards from the base branch, so a change can't loosen the rules it's judged by, and merges findings the reviewers share. You get a verdict (ready, fix first, or rework) and each finding comes with file:line and a fix.
 7. **QA.** `qa-test-plan` turns the spec into test cases for QA. When a bug comes back, `qa-fix` reproduces it, writes a failing test, fixes it and writes the retest note.
 8. **Ship.** `deploy-check` gives a go or no-go with evidence: CI, migrations, config, flags, rollout and rollback. It wants a review of the exact commit you deploy. Then finish the branch and open the PR.
@@ -89,6 +89,7 @@ Whatever the size, the work gets a row in the memory bank. Features, change requ
 - `memory`: "update memory". Brings the bank's tables and `now.md` up to date and archives finished work. Gandalf also runs it at checkpoints.
 - `security-review`: threat-model a design, or audit code.
 - `code-review` on a teammate's PR: coaching mode, with teachable notes. It drafts comments and never posts them unless you ask.
+- `delegate`: "do the typing on a cheaper model". The strong model makes the calls and writes a tight brief, a cheaper model does the edits, and nothing counts until the checks pass and the diff is read. In Claude Code, `/model opusplan` does the same split for a whole session: it plans on Opus and builds on Sonnet. In Cursor and Codex, run the saved plan in a new session set to a cheaper model.
 - `retro`: the agent keeps making the same mistake? Run this. It turns the mistake into a check, a test or a rule.
 
 The full list is in [SKILLS.md](SKILLS.md).
