@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-29
-- Links: [v0.2 decision doc](https://claude.ai/artifact/TLCub6LGz3m7zXoSZSC9Q6)
+- Links: [CHANGELOG 0.2.0](../../CHANGELOG.md#020---2026-11-29)
 
 ## Context
 
