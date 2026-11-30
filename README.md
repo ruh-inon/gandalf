@@ -137,13 +137,23 @@ Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISA
 
 ## Updating
 
-```bash
-claude plugin marketplace update gandalf && claude plugin update gandalf@gandalf   # Claude Code
-git -C ~/.cursor/plugins/local/gandalf pull                                      # Cursor, local install
-codex plugin marketplace upgrade gandalf                                         # Codex, then /hooks to re-trust
-```
+Gandalf has two layers, and they update differently.
 
-Team marketplaces in Cursor refresh on their own when Auto Refresh is on.
+**The plugin** (skills, agents, hooks) comes from this repo.
+
+- **Claude Code.** Turn on auto-update once: `/plugin` → **Marketplaces** → **gandalf** → **Enable auto-update**. It starts off for marketplaces outside Anthropic's own. After that, Claude Code checks in the background within ten minutes of your first message in a session. To update by hand:
+
+  ```bash
+  claude plugin marketplace update gandalf && claude plugin update gandalf@gandalf
+  ```
+
+  Then run `/reload-plugins` in any session that's already open. superpowers moves to its latest release on the same update.
+- **Codex.** Run `codex plugin marketplace upgrade gandalf`. It refreshes the marketplace and Gandalf's files. If `/plugins` still shows the old version, reinstall it there. Then trust the hooks again with `/hooks`, because Codex skips a changed hook script until you do.
+- **Cursor.** With a team marketplace and Auto Refresh on, updates arrive by themselves within about 10 minutes, or an admin clicks **Refresh**. For a local install, run `git -C ~/.cursor/plugins/local/gandalf pull`, then **Developer: Reload Window**. Cloud agents that are already running keep the version they started with.
+
+**Your repo's files** don't update themselves. `setup-project` writes the Gandalf block in `AGENTS.md`, `memory-bank/standards.md` and `.claude/settings.json` once, and after that they're yours. When a release's [CHANGELOG](CHANGELOG.md) entry has a **Per-repo refresh** section, run `setup-project` again in each repo. It merges into what's there and shows you the diff before anything is saved.
+
+**For maintainers:** Gandalf pins `version` in its manifests, and Claude Code keeps everyone on their cached copy until that string changes. In Claude Code, a push without a version bump reaches nobody. Bump all five manifests and `package.json` together (a test checks they match), write the CHANGELOG entry, and tag the release `vX.Y.Z`.
 
 ## Contributing
 
