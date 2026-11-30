@@ -32,7 +32,7 @@ Try your working copy in a real tool:
 ```bash
 claude --plugin-dir .                                                      # Claude Code
 ln -s "$PWD" ~/.cursor/plugins/local/gandalf                               # Cursor, then Developer: Reload Window
-codex plugin marketplace add "$PWD" && codex plugin add gandalf@gandalf    # Codex, then /hooks to trust
+codex plugin marketplace add "$PWD"                                        # Codex, then install from /plugins and trust with /hooks
 ```
 
 ## Rules that keep Gandalf lean

@@ -18,6 +18,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `retro` skill (phase `learn`): turn repeated agent mistakes into checks.
 - `delegate` skill (phase `build`): keep decisions on the strong model and hand fully decided, checkable work to a cheaper one. A brief with no open choices, a check that fails first, a review of the real diff, and cost per accepted change. In Claude Code it names the subagent model (or uses `opusplan`); in Cursor and Codex, where a subagent's model isn't reliably honoured, it runs the saved plan in a cheaper session. Leaves per-task model choice inside a plan run to superpowers.
 - `weakened-check` hook rule: ask before an edit adds a check silencer or test skip.
+- One-command install in Claude Code: `claude plugin install gandalf --marketplace ruh-inon/gandalf`. Gandalf declares superpowers as a dependency, so it installs with Gandalf. The Codex marketplace lists superpowers next to Gandalf, so both install from one place in `/plugins`.
 - Remote-repo guard rules, which ask from the start instead of warning first (see `CLAUDE.md`): `push-mirror` (`git push --mirror`), `push-delete` (deleting remote branches or tags with `--delete`, `-d`, `--prune` or a `:ref` refspec) and `gh-remote` (`gh pr merge`, `gh pr review --approve`, `gh repo delete|edit|rename|archive`, `gh release delete`, and `gh api` DELETE, PUT, PATCH or GraphQL mutations).
 - `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds, looser lint, type or test config, and CI steps allowed to fail). Changes to rule files (AGENTS.md, CLAUDE.md, standards, CODEOWNERS, CI, agent settings) are flagged for a human, as Claude Ship does. `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.
@@ -37,7 +38,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
 - `security-review` ranks evidence before reporting.
-- CI runs on Node 18, 22 and 24, with actions pinned to commit SHAs and checkout credentials not persisted. Install steps use the public `ruh-inon/gandalf` source instead of SSH URLs. `NOTICE` names every borrowed source and carries the MIT permission notice. The README opens with what Gandalf is and a quick start.
+- CI runs on Node 18, 22 and 24, with actions pinned to commit SHAs and checkout credentials not persisted. Install steps use the public `ruh-inon/gandalf` source instead of SSH URLs. The Codex install no longer names a `codex plugin add` command, which Codex doesn't document; plugins install from `/plugins`. `NOTICE` names every borrowed source and carries the MIT permission notice. The README opens with what Gandalf is and a quick start.
 - `grill` calls out answers that contradict the code, an ADR or the standards. `adr` and `design` share one test for when an ADR is worth writing: hard to reverse, surprising without context, and a real trade-off (from mattpocock/skills `domain-modeling`).
 
 ### Fixed

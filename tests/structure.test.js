@@ -33,6 +33,16 @@ test('every manifest carries the same version', () => {
   for (const [file, v] of Object.entries(found)) assert.strictEqual(v, version, `${file} has ${v}, package.json has ${version}`);
 });
 
+test('installing Gandalf pulls in superpowers', () => {
+  const market = json('.claude-plugin/marketplace.json').plugins;
+  const deps = json('.claude-plugin/plugin.json').dependencies;
+  assert.ok(deps.includes('superpowers'), 'Claude Code installs superpowers only if plugin.json depends on it');
+  assert.deepStrictEqual(market.find((p) => p.name === 'gandalf').dependencies, deps, 'plugin.json and the marketplace entry list the same dependencies');
+  for (const d of deps) assert.ok(market.some((p) => p.name === d), `dependency ${d} has no entry in .claude-plugin/marketplace.json`);
+  // Codex can't install dependencies, so its marketplace lists superpowers for a one-click install next to Gandalf.
+  assert.ok(json('.agents/plugins/marketplace.json').plugins.some((p) => p.name === 'superpowers'), 'Codex marketplace lists superpowers');
+});
+
 test('Cursor and Codex manifests point at real paths inside the plugin', () => {
   const cursor = json('.cursor-plugin/plugin.json');
   const codex = json('.codex-plugin/plugin.json');

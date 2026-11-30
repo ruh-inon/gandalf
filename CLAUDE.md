@@ -29,7 +29,7 @@ npm test         # structure, hook, floor-guard and memory-bank tests
 npm run check    # both, as CI runs them
 claude --plugin-dir .                          # try the working copy in Claude Code
 ln -s "$PWD" ~/.cursor/plugins/local/gandalf   # Cursor, then Developer: Reload Window
-codex plugin marketplace add "$PWD" && codex plugin add gandalf@gandalf   # Codex
+codex plugin marketplace add "$PWD"            # Codex, then install Gandalf from /plugins
 ```
 
 Run on this repo, `floor-guard.js` flags its own patterns and test fixtures. That's expected. It has no ignore marker on purpose, because an agent would reach for it.
