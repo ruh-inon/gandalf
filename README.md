@@ -13,13 +13,13 @@
 
 ## Quick start
 
-Claude Code shown here. Cursor and Codex are just as quick: see [Install](#install).
+One command in Claude Code. It adds the marketplace, installs Gandalf, and pulls in superpowers as a dependency:
 
 ```bash
-claude plugin marketplace add ruh-inon/gandalf
-claude plugin install superpowers@gandalf
-claude plugin install gandalf@gandalf
+claude plugin install gandalf --marketplace ruh-inon/gandalf
 ```
+
+Cursor and Codex can't install dependencies or install from the command line yet, so they take a couple of clicks more: see [Install](#install).
 
 Then, in your project:
 
@@ -45,11 +45,10 @@ Gandalf borrows practices, not packs, from addyosmani/agent-skills, mattpocock/s
 ### Claude Code
 
 ```bash
-# once per machine
-claude plugin marketplace add ruh-inon/gandalf
-claude plugin install superpowers@gandalf
-claude plugin install gandalf@gandalf
+claude plugin install gandalf --marketplace ruh-inon/gandalf
 ```
+
+Once per machine. Gandalf declares superpowers as a dependency, so it comes along. Inside a session the same command is `/plugin install gandalf --marketplace ruh-inon/gandalf`. Claude Code older than 2.1.292 needs two steps: `claude plugin marketplace add ruh-inon/gandalf`, then `claude plugin install gandalf@gandalf`.
 
 ### Cursor
 
@@ -61,10 +60,9 @@ claude plugin install gandalf@gandalf
 
 ```bash
 codex plugin marketplace add ruh-inon/gandalf
-codex plugin add gandalf@gandalf
 ```
 
-Then install superpowers from the official Codex marketplace (`/plugins`, search "superpowers"), and trust Gandalf's hooks with `/hooks`. Codex asks again after every update that changes a hook script, and skips the hooks until you do.
+Then, in Codex, open `/plugins` and install **Gandalf** and **superpowers** from the Gandalf marketplace (Codex has no dependencies or command-line install yet). Trust Gandalf's hooks with `/hooks`. Codex asks again after every update that changes a hook script, and skips the hooks until you do.
 
 ### Then, inside a project repo
 
@@ -111,7 +109,7 @@ You can also just describe the task. Skills load from their descriptions.
 .claude-plugin/   Claude Code manifest + marketplace (lists gandalf + superpowers)
 .cursor-plugin/   Cursor manifest
 .codex-plugin/    Codex manifest
-.agents/plugins/  Codex marketplace
+.agents/plugins/  Codex marketplace (lists gandalf + superpowers)
 skills/           one folder per skill: SKILL.md, plus its template or script
 agents/           architect, security-, standards-, spec-, test-reviewer
 hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
@@ -140,7 +138,7 @@ Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISA
 ```bash
 claude plugin marketplace update gandalf && claude plugin update gandalf@gandalf   # Claude Code
 git -C ~/.cursor/plugins/local/gandalf pull                                      # Cursor, local install
-codex plugin marketplace upgrade gandalf && codex plugin add gandalf@gandalf     # Codex, then /hooks to re-trust
+codex plugin marketplace upgrade gandalf                                         # Codex, then /hooks to re-trust
 ```
 
 Team marketplaces in Cursor refresh on their own when Auto Refresh is on.

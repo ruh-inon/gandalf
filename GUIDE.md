@@ -14,7 +14,7 @@ You don't need to learn all of it. Start small, and use more of it when the work
 
 ## 1. Install (once per machine)
 
-Follow [Install in the README](README.md#install) for your tool. It takes a couple of minutes. Install superpowers too: Gandalf builds on it for planning, TDD and debugging.
+Follow [Install in the README](README.md#install) for your tool. In Claude Code it's one command, and superpowers (which Gandalf builds on for planning, TDD and debugging) comes with it. In Cursor and Codex, install superpowers too.
 
 **Codex users:** after installing, and after every update, run `/hooks` and trust Gandalf's hooks. Until you do, Codex skips them.
 
