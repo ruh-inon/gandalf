@@ -50,7 +50,7 @@ codex plugin marketplace add "$PWD"                                        # Cod
 1. Branch from `main`. Keep one concern per PR.
 2. Write the test first when you touch a hook or script (`tests/*.test.js`, plain `node --test`).
 3. Use [Conventional Commits](https://www.conventionalcommits.org/): `feat(skill/<name>): ...`, `fix(hooks): ...`, `docs: ...`.
-4. Add a line to [CHANGELOG.md](CHANGELOG.md). If the change needs a version bump, bump all five manifests and `package.json` together (a test checks they match): new skill, agent or hook rule is minor; wording fix is patch; rename or removal is major.
+4. Add a line to [CHANGELOG.md](CHANGELOG.md). If the change needs a version bump, bump all five manifests and `package.json` together (a test checks they match): new skill, agent or hook rule is minor; wording fix is patch; rename or removal is major. If the change touches a file `setup-project` copies into repos (`agents-md-block.md`, `standards-template.md`, `project-settings.json`), add a `### Per-repo refresh` section to the entry.
 5. Run `npm run check` until it's green, then open the PR and fill in the template.
 
 Running `floor-guard.js` on this repo flags its own patterns and test fixtures. That's expected; there's no ignore marker on purpose.

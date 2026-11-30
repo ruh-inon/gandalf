@@ -18,6 +18,8 @@ Follow [Install in the README](README.md#install) for your tool. In Claude Code 
 
 **Codex users:** after installing, and after every update, run `/hooks` and trust Gandalf's hooks. Until you do, Codex skips them.
 
+**Staying current:** in Claude Code, turn on auto-update once (`/plugin` → Marketplaces → gandalf → Enable auto-update). For Cursor, Codex and updating by hand, see [Updating in the README](README.md#updating).
+
 ## 2. Set up your repo (once per repo)
 
 If a teammate already did this, skip it. Otherwise run `setup-project`:
@@ -35,6 +37,8 @@ It will:
 - offer `.claude/settings.json`, so Claude Code teammates get Gandalf when they open the repo
 
 It shows you the changes and waits. Nothing is committed until you say so. Then commit it like any other change, so the whole team shares the same setup.
+
+These files don't update with the plugin. When a release's [CHANGELOG](CHANGELOG.md) entry has a **Per-repo refresh** section, run `setup-project` again. It merges into what's there and shows you the diff first.
 
 ## 3. Using it every day
 

@@ -2,9 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+A release that changes what `setup-project` writes into your repo has a **Per-repo refresh** section. Run `setup-project` again in each repo to pick it up.
+
 ## [0.2.0] - 2026-11-29
 
 Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and cursor/plugins pstack ([ADR 0001](docs/adr/0001-borrow-practices-not-packs.md)), and run in Cursor and Codex as well as Claude Code.
+
+### Per-repo refresh
+
+Run `setup-project` again in each repo set up with 0.1:
+
+- It moves the Gandalf block from `CLAUDE.md` into `AGENTS.md`, and adds an `@AGENTS.md` line to `CLAUDE.md`.
+- It offers to move the older `docs/` layout into `memory-bank/`. It asks first and leaves product docs alone.
 
 ### Added
 
@@ -38,6 +47,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
 - `security-review` ranks evidence before reporting.
+- README and GUIDE explain how updates reach users in each tool (Claude Code auto-update is off for third-party marketplaces until turned on), why a release must bump the version, and when to re-run `setup-project`.
 - CI runs on Node 18, 22 and 24, with actions pinned to commit SHAs and checkout credentials not persisted. Install steps use the public `ruh-inon/gandalf` source instead of SSH URLs. The Codex install no longer names a `codex plugin add` command, which Codex doesn't document; plugins install from `/plugins`. `NOTICE` names every borrowed source and carries the MIT permission notice. The README opens with what Gandalf is and a quick start.
 - `grill` calls out answers that contradict the code, an ADR or the standards. `adr` and `design` share one test for when an ADR is worth writing: hard to reverse, surprising without context, and a real trade-off (from mattpocock/skills `domain-modeling`).
 
