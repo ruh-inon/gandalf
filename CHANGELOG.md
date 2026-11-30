@@ -18,6 +18,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `retro` skill (phase `learn`): turn repeated agent mistakes into checks.
 - `delegate` skill (phase `build`): keep decisions on the strong model and hand fully decided, checkable work to a cheaper one. A brief with no open choices, a check that fails first, a review of the real diff, and cost per accepted change. In Claude Code it names the subagent model (or uses `opusplan`); in Cursor and Codex, where a subagent's model isn't reliably honoured, it runs the saved plan in a cheaper session. Leaves per-task model choice inside a plan run to superpowers.
 - `weakened-check` hook rule: ask before an edit adds a check silencer or test skip.
+- Remote-repo guard rules, which ask from the start instead of warning first (see `CLAUDE.md`): `push-mirror` (`git push --mirror`), `push-delete` (deleting remote branches or tags with `--delete`, `-d`, `--prune` or a `:ref` refspec) and `gh-remote` (`gh pr merge`, `gh pr review --approve`, `gh repo delete|edit|rename|archive`, `gh release delete`, and `gh api` DELETE, PUT, PATCH or GraphQL mutations).
 - `floor-guard.js` in `code-review`: flags changes that quietly lower the quality bar (silencers, skips, lost assertions, stubs, empty catches, looser thresholds, looser lint, type or test config, and CI steps allowed to fail). Changes to rule files (AGENTS.md, CLAUDE.md, standards, CODEOWNERS, CI, agent settings) are flagged for a human, as Claude Ship does. `code-review` and `deploy-check` run it.
 - `code-review`: light mode for small low-risk diffs, an evidence ladder, and a high-stakes adversarial pass.
 - Definition of Done section in the standards template; `deploy-check` holds releases to it.
@@ -43,6 +44,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 
 - An edit to a `.env` file that holds a secret now blocks instead of asking.
 - `guard-edit` never reads a FIFO or device file, so it can't hang the tool.
+- `guard-bash` let a force-push through when git options came before the subcommand (`git -C dir push --force origin main`, `git -c k=v push -f`), when it used a `+` refspec, or a bundled short flag (`-uf`). It now reads each push as a command, not a pattern: `push-main` also catches `refs/heads/main`, `--all`, and a plain `git push` while the checked-out branch is main (read from `.git/HEAD`, worktrees too; skipped when the tool doesn't say which folder it's in).
 
 ## [0.1.0] - 2026-11-27
 

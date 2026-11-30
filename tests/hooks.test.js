@@ -28,6 +28,16 @@ function verdict(out) {
 }
 const decision = (out) => (verdict(out) || {}).decision || null;
 
+// A folder that looks like a git repo checked out on `branch`. worktree: true uses a .git file, as linked worktrees do.
+function fakeRepo(branch, { worktree = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-repo-'));
+  const gitDir = worktree ? fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-wt-')) : path.join(dir, '.git');
+  fs.mkdirSync(gitDir, { recursive: true });
+  fs.writeFileSync(path.join(gitDir, 'HEAD'), `ref: refs/heads/${branch}\n`);
+  if (worktree) fs.writeFileSync(path.join(dir, '.git'), `gitdir: ${gitDir}\n`);
+  return dir;
+}
+
 // --- Claude Code ---------------------------------------------------------------
 const bash = (command, env) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command } }, { harness: 'claude', env });
 const edit = (tool_input, env) => exec('guard-edit.js', { tool_name: 'Write', tool_input }, { harness: 'claude', env });
@@ -49,14 +59,98 @@ test('claude guard-bash: asks for push to main, destructive SQL, infra apply, re
 });
 
 test('claude guard-bash: ordinary commands pass', () => {
-  for (const c of ['git status', 'npm test', 'git push origin feat/main-menu', 'git push -u origin feat/x', 'ls -la', 'cat .env.example.md']) {
+  for (const c of ['git status', 'npm test', 'git push origin feat/main-menu', 'git push -u origin feat/x', 'git push origin feat/x --follow-tags', 'git -C repo status', 'git log -p --format=%H', 'ls -la', 'cat .env.example.md']) {
     assert.strictEqual(bash(c), null, c);
+  }
+});
+
+test('claude guard-bash: git global options, + refspecs and short-flag bundles cannot sneak a force-push past', () => {
+  for (const c of [
+    'git -C repo push --force origin main',
+    'git -c core.x=y push -f',
+    'git --no-pager push -f origin x',
+    'git -c core.sshCommand="ssh -i k" push --force origin x',
+    'git --git-dir /r/.git push -f origin x',
+    'git push origin +main',
+    'git push origin +feat:feat',
+    'git push -uf origin x',
+    'bash -c "git push -f origin x"',
+    'echo $(git push -f)',
+    '/usr/bin/git push --force origin x',
+    'git -c x=y commit --no-verify -m x',
+  ]) {
+    assert.strictEqual(decision(bash(c)), 'deny', c);
+  }
+  assert.strictEqual(decision(bash('git -C repo reset --hard')), 'ask');
+  assert.strictEqual(bash('git -C repo push --force-with-lease origin feat/x'), null);
+});
+
+test('claude guard-bash: asks before pushing to main however the target is spelled', () => {
+  for (const c of ['git push origin HEAD:refs/heads/main', 'git -C repo push origin main', 'git push origin feat:master', 'git push --all origin']) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
+  assert.strictEqual(bash('git push origin main:feat/x'), null, 'pushing local main to another branch is fine');
+});
+
+test('claude guard-bash: a push with no target asks only when the current branch is main', () => {
+  const at = (command, cwd) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command }, cwd }, { harness: 'claude' });
+  const onMain = fakeRepo('main');
+  const onFeat = fakeRepo('feat/x');
+  for (const c of ['git push', 'git push -u origin', 'git push origin HEAD']) {
+    assert.strictEqual(decision(at(c, onMain)), 'ask', c);
+  }
+  assert.strictEqual(decision(at('git push', path.join(onMain, 'src'))), 'ask', 'found from a subfolder');
+  assert.strictEqual(decision(at('git push', fakeRepo('master', { worktree: true }))), 'ask', 'linked worktree');
+  assert.strictEqual(decision(at(`git -C ${onMain} push`, onFeat)), 'ask', '-C points at the repo that is pushed');
+  assert.strictEqual(at('git push', onFeat), null);
+  assert.strictEqual(at('git push --tags', onMain), null, 'tags only');
+  assert.strictEqual(at('git push origin feat/x', onMain), null, 'explicit target');
+  assert.strictEqual(bash('git push'), null, 'no cwd in the input: never guesses');
+});
+
+test('claude guard-bash: asks before a mirror push or deleting remote branches and tags', () => {
+  for (const c of ['git push --mirror', 'git push --mirror origin', 'git push origin --delete feat/x', 'git push origin -d feat/x', 'git push origin :feat/x', 'git push origin :refs/tags/v1.0.0', "git push --prune origin 'refs/heads/*:refs/heads/*'"]) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
+  assert.match(verdict(bash('git push --mirror')).reason, /--mirror/);
+  assert.match(verdict(bash('git push origin :feat/x')).reason, /deletes/);
+});
+
+test('claude guard-bash: asks before gh commands that change the repo on GitHub', () => {
+  for (const c of [
+    'gh pr merge 2 --squash',
+    'gh repo delete o/r --yes',
+    'gh repo edit --visibility public',
+    'gh repo rename gandalf2',
+    'gh repo archive o/r',
+    'gh release delete v1.0.0',
+    'gh api -X DELETE repos/o/r/git/refs/heads/x',
+    'gh api --method=PATCH repos/o/r -f visibility=public',
+    'gh api repos/o/r/pulls/1/merge -X PUT',
+    'gh pr review 2 --approve',
+    `gh api graphql -f query='mutation { deleteRef(input: {refId: "x"}) { clientMutationId } }'`,
+  ]) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
+  for (const c of ['gh pr view 2', 'gh pr create --fill', 'gh pr list', 'gh pr review 2 --comment -b ok', 'gh repo view', 'gh api repos/o/r', 'gh api -X GET repos/o/r/pulls', `gh api graphql -f query='query { viewer { login } }'`]) {
+    assert.strictEqual(bash(c), null, c);
+  }
+});
+
+test('claude guard-bash: stays fast on long or odd git commands', () => {
+  for (const c of ['git ' + '-c a=b '.repeat(3000) + 'status', 'git ' + '-C '.repeat(3000), 'git push ' + 'x '.repeat(5000)]) {
+    const started = Date.now();
+    bash(c);
+    assert.ok(Date.now() - started < 3000, `returned promptly for ${c.slice(0, 30)}...`);
   }
 });
 
 test('claude guard-bash: rules can be disabled', () => {
   assert.strictEqual(bash('git push origin main', { GANDALF_DISABLED: 'push-main' }), null);
   assert.strictEqual(bash('git push --force', { GANDALF_HOOKS: 'off' }), null);
+  assert.strictEqual(bash('gh repo delete o/r', { GANDALF_DISABLED: 'gh-remote' }), null);
+  assert.strictEqual(bash('git push --mirror', { GANDALF_DISABLED: 'push-mirror' }), null);
+  assert.strictEqual(bash('git push origin :x', { GANDALF_DISABLED: 'push-delete' }), null);
 });
 
 test('claude guard-edit: secrets denied, env asks, lint config asks, normal passes', () => {
@@ -110,6 +204,17 @@ test('cursor guard-bash: beforeShellExecution input, deny and ask both supported
   assert.strictEqual(cursorShell('git status'), null);
 });
 
+test('cursor guard-bash: remote-repo rules, and a plain push from main uses the input cwd', () => {
+  assert.strictEqual(cursorShell('git -C r push --force origin x').permission, 'deny');
+  assert.strictEqual(cursorShell('git push origin +main').permission, 'deny');
+  for (const c of ['git push --mirror', 'git push origin --delete x', 'gh repo edit --visibility public']) {
+    assert.strictEqual(cursorShell(c).permission, 'ask', c);
+  }
+  const out = exec('guard-bash.js', { hook_event_name: 'beforeShellExecution', command: 'git push', cwd: fakeRepo('main') }, { harness: 'cursor' });
+  assert.strictEqual(out.permission, 'ask');
+  assert.strictEqual(cursorShell('git push'), null, 'cwd /r is no repo: stays silent');
+});
+
 test('cursor guard-edit: preToolUse has no ask, so env edits deny and lint config warns', () => {
   assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
   const env = cursorEdit({ file_path: '/r/.env.local', contents: 'A=1' });
@@ -142,6 +247,19 @@ test('codex guard-bash: deny stays deny, ask falls back to deny with a reason', 
   assert.strictEqual(out.decision, 'deny');
   assert.match(out.reason, /Pushing directly to main.*can't pause for a yes/);
   assert.strictEqual(codexBash('git status'), null);
+});
+
+test('codex guard-bash: remote-repo asks fall back to deny with a reason', () => {
+  assert.strictEqual(decision(codexBash('git -c x=y push -f')), 'deny');
+  assert.strictEqual(decision(codexBash('git push origin +main')), 'deny');
+  for (const [c, re] of [['git push --mirror', /--mirror/], ['git push origin --delete x', /deletes/], ['gh pr merge 1', /GitHub/]]) {
+    const out = verdict(codexBash(c));
+    assert.strictEqual(out.decision, 'deny', c);
+    assert.match(out.reason, re, c);
+    assert.match(out.reason, /can't pause for a yes/, c);
+  }
+  const plain = exec('guard-bash.js', { turn_id: 't', tool_name: 'Bash', tool_input: { command: 'git push' }, cwd: fakeRepo('main') }, { harness: 'codex' });
+  assert.strictEqual(decision(plain), 'deny');
 });
 
 test('codex guard-bash: array commands are joined', () => {

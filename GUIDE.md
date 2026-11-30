@@ -100,14 +100,17 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 
 **Always blocked**
 
-- `git push --force` (`--force-with-lease` is fine)
+- `git push --force`, `-f` or a `+` refspec like `git push origin +main` (`--force-with-lease` is fine)
 - `--no-verify` on commit, push, merge or rebase
 - `rm -rf` on `/` or your home folder
 - secrets in new file content: private keys and AWS, GitHub, Slack, Google or `sk-` style API keys
 
 **Asks you first**
 
-- pushing straight to `main` or `master`
+- pushing straight to `main` or `master`, including a plain `git push` while you're on main
+- `git push --mirror`, which can overwrite or delete every branch on the remote (`push-mirror`)
+- deleting a branch or tag on the remote (`push-delete`)
+- `gh` commands that change the repo on GitHub: merging or approving a PR, deleting, renaming, archiving or editing the repo, deleting a release, and API writes (`gh-remote`)
 - `git reset --hard` and `git clean -f`
 - `DROP` or `TRUNCATE`
 - `terraform` or `tofu` apply and destroy, `kubectl` apply and delete, `helm` upgrade and uninstall
@@ -124,6 +127,8 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 
 If something is blocked and you really need it, run it yourself.
 
+The guards are a seatbelt, not a lock. The real lock for your remote is on GitHub: protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
+
 **Floor guard (at review and before deploy)**
 
 `code-review` and `deploy-check` run the floor guard. It flags changes that quietly lower the quality bar:
@@ -139,13 +144,13 @@ For each finding, fix it or write in the PR why it's needed. Making the bar stri
 
 **Turning a guard off**
 
-Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`.
+Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`.
 
 ## 5. What it leaves to you
 
 Gandalf's rules tell the agent to leave these to you, or ask first. The guards back up the riskiest ones.
 
-- merging or approving a PR, and deploying
+- merging or approving a PR, and deploying (guarded for `gh`)
 - running a migration or an infrastructure change
 - force-pushing, or pushing straight to `main` (guarded)
 - posting review comments or sending messages
