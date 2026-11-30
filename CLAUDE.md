@@ -1,29 +1,44 @@
 # CLAUDE.md - gandalf
 
-This repo is a Claude Code plugin (skills, agents, hooks, templates). No application code. Many project repos consume it, so names must be plain and obvious to any reader or model.
+This repo is a plugin for Claude Code, Cursor and Codex (skills, agents, hooks). Each template lives in the skill folder that uses it. No application code. Many project repos consume it, so names must be plain and obvious to any reader or model.
+
+One core, three thin adapters. `skills/`, `agents/` and `hooks/scripts/` are shared; only the manifests and hook files differ per tool. Cursor gets the always-on rules from `rules/gandalf.mdc` (generated) instead of a session hook, because its sessionStart hook is fire-and-forget:
+
+| Tool | Manifest | Hook file |
+|---|---|---|
+| Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | `hooks/hooks.json` |
+| Cursor | `.cursor-plugin/plugin.json` | `hooks/hooks-cursor.json` (commands relative to the plugin folder) |
+| Codex | `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json` | `hooks/hooks-codex.json` |
 
 ## What must stay true
 
 1. **Lean.** A skill is under 700 words (aim for 500), a description under 350 characters, an agent under 400 words. Descriptions load in every session; write them as "what it does + when to use it".
 2. **Don't duplicate superpowers.** If superpowers covers it, reference `superpowers:<skill>` instead of writing our own.
-3. **Project-agnostic.** No project names, stacks or paths baked in. Project specifics live in each project's `docs/standards.md` and `CLAUDE.md`.
+3. **Project-agnostic.** No project names, stacks or paths baked in. Project specifics live in each project's `memory-bank/` and `AGENTS.md`.
 4. **Plain names.** kebab-case, verb or noun that says what it does (`code-review`, `gap-check`). Folder name equals `name:`. Every skill has a `phase:`.
-5. **Hooks fail open and stay fast.** Any error exits 0; no network; every rule has a test in `tests/hooks.test.js`.
-6. **SKILLS.md is generated.** Never edit it by hand; run `npm run index`.
-7. **Versioned.** `plugin.json`, `marketplace.json` and `package.json` carry the same version, with a `CHANGELOG.md` entry. New skill/agent/hook rule = minor; wording fix = patch; rename or removal = major.
+5. **Hooks fail open and stay fast.** Any error exits 0; no network. Every rule declares what an `ask` becomes where the tool can't ask (Cursor edits, Codex), and has a test in `tests/hooks.test.js` for each tool format. When several rules match, the strictest decision wins. Stay silent on a pass; never print an explicit allow, which can skip the tool's own approval. A new rule that asks or blocks ships as a warning for one minor version first, so a false positive can't stall every project at once. The one exception is a rule that only enforces a yes the user must give anyway, with a trigger that can't fire otherwise (`memory-bank-create`).
+6. **Tool-neutral skill text.** Never write `${CLAUDE_PLUGIN_ROOT}` or a tool-specific tool name in a skill. Refer to files "next to this file" and to reviewers as fresh-context subagents, with the Codex fallback (`../../agents/<name>.md` as the brief).
+7. **SKILLS.md and rules/gandalf.mdc are generated.** Never edit them by hand; edit the skills or `hooks/rules.md` and run `npm run index`.
+8. **Versioned.** All five manifests and `package.json` carry the same version (a test checks it), with a `CHANGELOG.md` entry. New skill/agent/hook rule = minor; wording fix = patch; rename or removal = major.
 
 ## Commands
 
 ```bash
-npm run index    # regenerate SKILLS.md
-npm test         # structure + hook tests
+npm run index    # regenerate SKILLS.md and rules/gandalf.mdc
+npm test         # structure, hook, floor-guard and memory-bank tests
 npm run check    # both, as CI runs them
-claude --plugin-dir .   # try the working copy
+claude --plugin-dir .                          # try the working copy in Claude Code
+ln -s "$PWD" ~/.cursor/plugins/local/gandalf   # Cursor, then Developer: Reload Window
+codex plugin marketplace add "$PWD" && codex plugin add gandalf@gandalf   # Codex
 ```
+
+Run on this repo, `floor-guard.js` flags its own patterns and test fixtures. That's expected. It has no ignore marker on purpose, because an agent would reach for it.
 
 ## Adding a skill
 
-1. `skills/<name>/SKILL.md` with `name`, `description`, `phase` frontmatter.
+**The bar:** a new skill needs an observed failure from a real session (what went wrong, and why an existing skill, a rule line or a hook doesn't fix it). Fix it at the highest level that works: a hook or check, then a line in an existing skill, then a new skill. Check the rejected list in `docs/adr/0001-borrow-practices-not-packs.md` first; if you reject a new idea, add it there.
+
+1. `skills/<name>/SKILL.md` with `name`, `description`, `phase` frontmatter. A skill only a human should start gets `disable-model-invocation: true` plus `agents/openai.yaml` with `allow_implicit_invocation: false` (Codex).
 2. End it with a `Next:` line naming the following skill.
-3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`.
+3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`, and to `GUIDE.md` if people call it directly.
 4. `npm run check`, then commit `feat(skill/<name>): ...`.

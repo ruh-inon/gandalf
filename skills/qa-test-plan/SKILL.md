@@ -1,12 +1,12 @@
 ---
 name: qa-test-plan
-description: Turn a spec into a QA test plan - test cases traced to acceptance criteria, edge and negative cases, non-functional checks, regression areas, test data and environments, and what to automate. Saves to docs/qa/. Use when handing a feature to QA or planning testing.
+description: Turn a spec into a QA test plan - test cases traced to acceptance criteria, edge and negative cases, non-functional checks, regression areas, test data and environments, and what to automate. Saves to memory-bank/qa/. Use when handing a feature to QA or planning testing.
 phase: qa
 ---
 
 # QA test plan
 
-Output: `docs/qa/<slug>-test-plan.md` from `${CLAUDE_PLUGIN_ROOT}/templates/test-plan.md`.
+Output: `memory-bank/qa/<slug>-test-plan.md` from `test-plan-template.md` next to this file.
 
 ## Steps
 

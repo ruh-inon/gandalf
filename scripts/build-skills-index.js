@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// Generates SKILLS.md from skills/*/SKILL.md frontmatter. `--check` exits 1 if SKILLS.md is stale.
+// Generates SKILLS.md from skills/*/SKILL.md frontmatter, and rules/gandalf.mdc (Cursor's always-on
+// copy of hooks/rules.md). `--check` exits 1 if either is stale.
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate'];
+const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate', 'learn'];
 
 function frontmatter(file) {
   const text = fs.readFileSync(file, 'utf8');
@@ -76,16 +77,31 @@ function render() {
   ].join('\n');
 }
 
-const out = render();
-const target = path.join(ROOT, 'SKILLS.md');
-if (process.argv.includes('--check')) {
-  const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
-  if (current !== out) {
-    console.error('SKILLS.md is out of date. Run: npm run index');
-    process.exit(1);
-  }
-  console.log('SKILLS.md is up to date.');
-} else {
-  fs.writeFileSync(target, out);
-  console.log('Wrote SKILLS.md');
+// Cursor's sessionStart hook is fire-and-forget, so the rules may miss the first turn.
+// An always-applied plugin rule is loaded with the session instead.
+function renderCursorRule() {
+  const rules = fs.readFileSync(path.join(ROOT, 'hooks', 'rules.md'), 'utf8').trim();
+  return ['---', 'description: Gandalf engineering rules (generated from hooks/rules.md)', 'alwaysApply: true', '---', '', rules, ''].join('\n');
 }
+
+const outputs = [
+  ['SKILLS.md', render()],
+  [path.join('rules', 'gandalf.mdc'), renderCursorRule()],
+];
+let stale = false;
+for (const [rel, out] of outputs) {
+  const target = path.join(ROOT, rel);
+  if (process.argv.includes('--check')) {
+    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    if (current !== out) {
+      console.error(`${rel} is out of date. Run: npm run index`);
+      stale = true;
+    }
+  } else {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, out);
+    console.log(`Wrote ${rel}`);
+  }
+}
+if (stale) process.exit(1);
+if (process.argv.includes('--check')) console.log('SKILLS.md and rules/gandalf.mdc are up to date.');

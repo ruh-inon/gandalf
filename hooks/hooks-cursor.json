@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      { "command": "node ./hooks/scripts/guard-bash.js --harness cursor", "timeout": 10 }
+    ],
+    "preToolUse": [
+      { "matcher": "Write", "command": "node ./hooks/scripts/guard-edit.js --harness cursor", "timeout": 10 }
+    ]
+  }
+}

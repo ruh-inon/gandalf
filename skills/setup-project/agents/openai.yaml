@@ -1,0 +1,5 @@
+interface:
+  display_name: "Set up Gandalf"
+  short_description: "Prepare this repo for the Gandalf workflow"
+policy:
+  allow_implicit_invocation: false

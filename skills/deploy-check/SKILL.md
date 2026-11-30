@@ -6,12 +6,12 @@ phase: ship
 
 # Deploy check
 
-Output: a go / no-go checklist with evidence. Save to `docs/runbooks/releases/YYYY-MM-DD-<slug>.md` if the user wants a record.
+Output: a go / no-go checklist with evidence. Save to `memory-bank/runbooks/releases/YYYY-MM-DD-<slug>.md` if the user wants a record.
 
 ## Check each, with evidence
 
-1. **Build and gates:** CI green on the exact commit being deployed; quote the run. No skipped or disabled tests.
-2. **Review:** `gandalf:code-review` done; Critical and High security findings closed.
+1. **Build and gates:** CI green on the exact commit being deployed; quote the run. Run the floor guard `../code-review/floor-guard.js` (relative to this skill's folder) with node from the repo root, `--base <last-release-tag>`: every finding fixed or justified.
+2. **Review and Done:** `gandalf:code-review` done on the commit being deployed (commits after it get reviewed too; light mode is fine); Critical and High security findings closed. The change meets the Definition of Done in `memory-bank/standards.md` (the same list every time; acceptance criteria are `gandalf:gap-check`'s job).
 3. **Database:** migrations are backwards compatible with the running version (expand, then migrate, then contract). Locking risk on large tables checked. Ordered correctly relative to code. Rollback or forward-fix path written.
 4. **Contracts:** API and event changes are additive, or consumers are updated first. Versioning respected.
 5. **Config and secrets:** every new setting exists in each target environment; secrets are in the secret store, never in the repo or image.

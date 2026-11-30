@@ -1,0 +1,14 @@
+{
+  "name": "gandalf",
+  "interface": { "displayName": "Gandalf" },
+  "plugins": [
+    {
+      "name": "gandalf",
+      "version": "0.2.0",
+      "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

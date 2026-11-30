@@ -1,24 +1,23 @@
 'use strict';
-const { readInput, decide, disabled, safe } = require('./lib');
+const { readInput, harness, shellCommand, verdict, disabled, safe } = require('./lib');
 
-// [rule id, decision, regex, reason]
+// Where a tool can't ask (Codex), every "ask" here falls back to deny with a reason.
 const RULES = [
-  ['force-push', 'deny', /\bgit\s+push\b[^|;&]*\s(--force(?!-with-lease)|-f\b)/, 'Force-push is blocked. Use --force-with-lease on your own branch, and only when asked.'],
-  ['no-verify', 'deny', /\bgit\s+(commit|push|merge|rebase)\b[^|;&]*\s--no-verify\b/, 'Skipping git hooks (--no-verify) is blocked. Fix what the hook reports.'],
-  ['reset-hard', 'ask', /\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)/, 'This discards uncommitted work. Confirm first.'],
-  ['push-main', 'ask', /\bgit\s+push\b[^|;&]*[\s:](main|master)(?=\s|$|[;&|])/, 'Pushing directly to main/master. Confirm this is intended.'],
-  ['rm-rf-root', 'deny', /\brm\s+-[a-z]*r[a-z]*f?[a-z]*\s+(\/|~|\$HOME)(\s|$)/, 'Recursive delete of a root or home path is blocked.'],
-  ['sql-destructive', 'ask', /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i, 'Destructive SQL. Confirm the target and that a backup exists.'],
-  ['infra-apply', 'ask', /\b(terraform|tofu)\s+(apply|destroy)\b|\bkubectl\s+(delete|apply)\b|\bhelm\s+(uninstall|upgrade)\b/, 'Infrastructure change. Confirm environment and plan first.'],
-  ['env-read', 'ask', /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.[\w-]+)?(\s|$)/, 'Reading a .env file may expose secrets. Confirm first.'],
+  { id: 'force-push', decision: 'deny', re: /\bgit\s+push\b[^|;&]*\s(--force(?!-with-lease)|-f\b)/, reason: 'Force-push is blocked. Use --force-with-lease on your own branch, and only when asked.' },
+  { id: 'no-verify', decision: 'deny', re: /\bgit\s+(commit|push|merge|rebase)\b[^|;&]*\s--no-verify\b/, reason: 'Skipping git hooks (--no-verify) is blocked. Fix what the hook reports.' },
+  { id: 'reset-hard', decision: 'ask', re: /\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)/, reason: 'This discards uncommitted work. Confirm first.' },
+  { id: 'push-main', decision: 'ask', re: /\bgit\s+push\b[^|;&]*[\s:](main|master)(?=\s|$|[;&|])/, reason: 'Pushing directly to main/master. Confirm this is intended.' },
+  { id: 'rm-rf-root', decision: 'deny', re: /\brm\s+-[a-z]*r[a-z]*f?[a-z]*\s+(\/|~|\$HOME)(\s|$)/, reason: 'Recursive delete of a root or home path is blocked.' },
+  { id: 'sql-destructive', decision: 'ask', re: /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i, reason: 'Destructive SQL. Confirm the target and that a backup exists.' },
+  { id: 'infra-apply', decision: 'ask', re: /\b(terraform|tofu)\s+(apply|destroy)\b|\bkubectl\s+(delete|apply)\b|\bhelm\s+(uninstall|upgrade)\b/, reason: 'Infrastructure change. Confirm environment and plan first.' },
+  { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
 ];
 
 safe(() => {
   const input = readInput();
-  const cmd = (input.tool_input && input.tool_input.command) || '';
+  const h = harness(input);
+  const cmd = shellCommand(input);
   if (!cmd) return;
-  for (const [id, decision, re, reason] of RULES) {
-    if (!disabled(id) && re.test(cmd)) decide(decision, reason);
-  }
+  const hits = RULES.filter((rule) => !disabled(rule.id) && rule.re.test(cmd)).map((rule) => ({ rule, reason: rule.reason }));
+  verdict(h, 'shell', hits);
 });
-

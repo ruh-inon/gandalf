@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate'];
+const PHASES = ['start', 'shape', 'design', 'plan', 'build', 'review', 'qa', 'ship', 'communicate', 'learn'];
 
 function fm(file) {
   const m = fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---/);
@@ -19,13 +19,43 @@ function fm(file) {
 }
 const words = (f) => fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean).length;
 
-test('plugin and marketplace versions match', () => {
-  const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/plugin.json')));
-  const market = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin/marketplace.json')));
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json')));
-  const entry = market.plugins.find((p) => p.name === 'gandalf');
-  assert.strictEqual(plugin.version, entry.version);
-  assert.strictEqual(plugin.version, pkg.version);
+const json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f)));
+
+test('every manifest carries the same version', () => {
+  const version = json('package.json').version;
+  const found = {
+    '.claude-plugin/plugin.json': json('.claude-plugin/plugin.json').version,
+    '.claude-plugin/marketplace.json': json('.claude-plugin/marketplace.json').plugins.find((p) => p.name === 'gandalf').version,
+    '.cursor-plugin/plugin.json': json('.cursor-plugin/plugin.json').version,
+    '.codex-plugin/plugin.json': json('.codex-plugin/plugin.json').version,
+    '.agents/plugins/marketplace.json': json('.agents/plugins/marketplace.json').plugins.find((p) => p.name === 'gandalf').version,
+  };
+  for (const [file, v] of Object.entries(found)) assert.strictEqual(v, version, `${file} has ${v}, package.json has ${version}`);
+});
+
+test('Cursor and Codex manifests point at real paths inside the plugin', () => {
+  const cursor = json('.cursor-plugin/plugin.json');
+  const codex = json('.codex-plugin/plugin.json');
+  const allowed = ['name', 'displayName', 'description', 'version', 'author', 'publisher', 'homepage', 'repository', 'license', 'logo', 'keywords', 'category', 'tags', 'commands', 'agents', 'skills', 'rules', 'hooks', 'mcpServers', 'variables', 'minClientVersions'];
+  for (const k of Object.keys(cursor)) assert.ok(allowed.includes(k), `Cursor rejects unknown key ${k}`);
+  for (const [tool, m, keys] of [['cursor', cursor, ['skills', 'agents', 'rules', 'hooks']], ['codex', codex, ['skills', 'hooks']]]) {
+    assert.strictEqual(m.name, 'gandalf');
+    for (const k of keys) {
+      assert.match(m[k], /^\.\/(?!.*\.\.)/, `${tool} ${k} must start with ./ and stay inside the plugin`);
+      assert.ok(fs.existsSync(path.join(ROOT, m[k])), `${tool} ${k}: ${m[k]} missing`);
+    }
+  }
+  assert.strictEqual(cursor.hooks, './hooks/hooks-cursor.json');
+  assert.strictEqual(codex.hooks, './hooks/hooks-codex.json', 'without it Codex would load the Claude hooks.json');
+});
+
+test('user-invoked skills are user-invoked in every tool', () => {
+  for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
+    const manual = fm(path.join(ROOT, 'skills', dir, 'SKILL.md'))['disable-model-invocation'] === 'true';
+    const yaml = path.join(ROOT, 'skills', dir, 'agents', 'openai.yaml');
+    const codexManual = fs.existsSync(yaml) && /allow_implicit_invocation:\s*false/.test(fs.readFileSync(yaml, 'utf8'));
+    assert.strictEqual(codexManual, manual, `${dir}: disable-model-invocation and agents/openai.yaml must agree`);
+  }
 });
 
 for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
@@ -38,11 +68,26 @@ for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
     assert.ok(PHASES.includes(meta.phase), `phase must be one of ${PHASES.join(', ')}`);
     assert.ok(words(file) <= 700, `skill under 700 words (has ${words(file)})`);
     const body = fs.readFileSync(file, 'utf8');
-    for (const t of body.matchAll(/templates\/([\w.-]+)/g)) {
-      assert.ok(fs.existsSync(path.join(ROOT, 'templates', t[1])), `missing template ${t[1]}`);
+    assert.ok(!/CLAUDE_PLUGIN_ROOT|templates\//.test(body), 'skill text must be tool-neutral: refer to files next to SKILL.md');
+    const skillDir = path.join(ROOT, 'skills', dir);
+    // Files a skill names (`x-template.md`, `x.js`, `../other/x`) must exist next to it.
+    for (const [, ref] of body.matchAll(/`([^`\s<>]+)`/g)) {
+      const local = !ref.includes('/') && /(-template\.md|-block\.md|\.js|\.json|\.ya?ml)$/.test(ref);
+      if (local || ref.startsWith('../')) {
+        assert.ok(fs.existsSync(path.join(skillDir, ref)), `${dir} names missing file ${ref}`);
+      }
+    }
+    // And every file shipped in the skill folder is named by it (no orphans).
+    for (const f of fs.readdirSync(skillDir).filter((f) => f !== 'SKILL.md' && f !== 'agents')) {
+      assert.ok(body.includes(f), `${dir}/${f} is never referenced by its SKILL.md`);
     }
   });
 }
+
+test('always-on rules stay short', () => {
+  const n = words(path.join(ROOT, 'hooks', 'rules.md'));
+  assert.ok(n <= 250, `hooks/rules.md loads in every session; keep it under 250 words (has ${n})`);
+});
 
 test('skills referenced as gandalf:<name> exist', () => {
   const skills = new Set(fs.readdirSync(path.join(ROOT, 'skills')));
@@ -51,6 +96,8 @@ test('skills referenced as gandalf:<name> exist', () => {
     ...fs.readdirSync(path.join(ROOT, 'skills')).map((d) => path.join(ROOT, 'skills', d, 'SKILL.md')),
     ...fs.readdirSync(path.join(ROOT, 'agents')).map((f) => path.join(ROOT, 'agents', f)),
     path.join(ROOT, 'hooks', 'rules.md'),
+    path.join(ROOT, 'README.md'),
+    path.join(ROOT, 'GUIDE.md'),
   ];
   for (const f of files) {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/gandalf:([a-z0-9-]+)/g)) {
@@ -65,17 +112,33 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
     assert.strictEqual(meta.name, f.replace(/\.md$/, ''));
     assert.ok(meta.description && meta.description.length <= 350);
     assert.ok(!/\b(Write|Edit)\b/.test(meta.tools || ''), 'reviewer agents are read-only');
+    assert.strictEqual(meta.readonly, 'true', 'readonly: true (Cursor has no tools: field)');
   });
 }
 
-test('hooks.json references existing scripts', () => {
-  const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json')));
-  for (const groups of Object.values(hooks.hooks)) {
-    for (const g of groups) {
-      for (const h of g.hooks) {
-        const m = h.command.match(/hooks\/scripts\/([\w.-]+)/);
-        assert.ok(m && fs.existsSync(path.join(ROOT, 'hooks/scripts', m[1])), h.command);
-      }
+test('README counts and lists every skill', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const skills = fs.readdirSync(path.join(ROOT, 'skills'));
+  const count = readme.match(/\| Skills \| (\d+) Gandalf/);
+  assert.ok(count, 'README.md has a Skills row');
+  assert.strictEqual(Number(count[1]), skills.length, 'README.md skill count is stale');
+  const workflow = fs.readFileSync(path.join(ROOT, 'skills', 'workflow', 'SKILL.md'), 'utf8');
+  for (const s of skills.filter((n) => !['workflow', 'setup-project'].includes(n))) {
+    assert.ok(readme.includes(`gandalf:${s}`), `README.md workflow table never lists gandalf:${s}`);
+    assert.ok(workflow.includes(`gandalf:${s}`), `workflow skill never routes to gandalf:${s}`);
+  }
+});
+
+test('GUIDE.md names every skill and every guard rule', () => {
+  // The guide is what teammates read first; a new or renamed skill or rule must show up there.
+  const guide = fs.readFileSync(path.join(ROOT, 'GUIDE.md'), 'utf8');
+  for (const skill of fs.readdirSync(path.join(ROOT, 'skills'))) {
+    assert.ok(guide.includes(`\`${skill}\``), `GUIDE.md never mentions the ${skill} skill`);
+  }
+  for (const script of ['guard-bash.js', 'guard-edit.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', script), 'utf8');
+    for (const [, id] of src.matchAll(/\bid: '([a-z-]+)'/g)) {
+      assert.ok(guide.includes(`\`${id}\``), `GUIDE.md never names the ${id} rule from ${script}`);
     }
   }
 });

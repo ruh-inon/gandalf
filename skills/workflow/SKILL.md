@@ -6,7 +6,9 @@ phase: start
 
 # Gandalf workflow
 
-Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Skip phases that add nothing for a small change; never skip Review or Verify.
+Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Size the process to the change: skip phases that add nothing for a small one, never skip Review or Verify.
+
+Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cursor and `$gandalf:<skill>` in Codex. Same for `superpowers:<skill>`.
 
 | Phase | When | Skill |
 |---|---|---|
@@ -16,6 +18,7 @@ Pick the phase that matches the request, run its skill, then follow the "Next" l
 | Threat model | New endpoint, integration, auth path or data flow | `gandalf:security-review` (threat-model mode) |
 | Plan | Spec is agreed, work must be broken down | `superpowers:writing-plans`; for work handed to people, `gandalf:tickets` |
 | Build | Writing code | `superpowers:subagent-driven-development` or `superpowers:executing-plans`, always with `superpowers:test-driven-development` |
+| Delegate | Design is settled and what's left is mechanical, or cost matters | `gandalf:delegate` |
 | Debug | Something is broken | `superpowers:systematic-debugging` |
 | Verify | Before claiming done | `superpowers:verification-before-completion` |
 | Review | Any diff before merge | `gandalf:code-review` (runs standards, spec, security, tests in parallel) |
@@ -26,27 +29,31 @@ Pick the phase that matches the request, run its skill, then follow the "Next" l
 | QA fix | A bug report from QA or production | `gandalf:qa-fix` |
 | Ship | Before a deploy or release | `gandalf:deploy-check`, then `superpowers:finishing-a-development-branch` |
 | Communicate | Someone outside engineering needs to know | `gandalf:update` |
+| Learn | The same mistake keeps coming back | `gandalf:retro` (the user runs it) |
+| Remember | A decision, work started, merged or dropped, end of session | `gandalf:memory` |
 
 ## Where things live in a project
 
-`gandalf:setup-project` creates this once per repo. Every skill reads and writes here:
+Every skill reads and writes the project's memory bank. `gandalf:memory` creates it once the user says yes, keeps the tables current and archives finished work:
 
 ```
-docs/
+memory-bank/
+  now.md            # read first: focus, in flight, blocked, next (40 lines max)
   standards.md      # coding standards, patterns, layering rules (the source for standards checks)
-  specs/            # one spec per feature: YYYY-MM-DD-<slug>.md
-  design/           # design notes
-  adr/              # NNNN-<slug>.md, append-only
-  plans/            # implementation plans (superpowers writes here too)
-  tickets/          # T-NNNN-<slug>.md
-  qa/               # test plans and bug reports
+  decisions.md      # D-001... every decision; big ones link an ADR
+  todo.md           # T-001... features, change requests, tweaks
+  patches.md        # P-001... hotfixes, bugs, follow-ups, debt
+  done.md           # finished in the last 14 days
+  specs/ design/ adr/ plans/ tickets/ qa/   # docs for open work
   runbooks/         # deploy, rollback, operations
+  archive/          # finished rows by month, and their docs
 ```
 
-If `docs/` is missing, offer `gandalf:setup-project` once, then continue with sensible defaults.
+If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`) once. Don't create it yourself: the user says yes first, and picks whether it's committed or kept out of git. Until then, hand docs over in the chat.
 
 ## Rules for every phase
 
-- Read the project's `CLAUDE.md` and `docs/standards.md` before writing code or reviewing.
+- Read the project's `AGENTS.md` (or `CLAUDE.md`) and `memory-bank/standards.md` before writing code or reviewing.
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
+- At checkpoints (a decision, work started, merged or dropped, end of session) update the bank with `gandalf:memory`.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).

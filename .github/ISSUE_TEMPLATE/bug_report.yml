@@ -1,0 +1,40 @@
+name: Bug report
+description: A hook, script or skill doing the wrong thing, or an install step that fails.
+labels: [bug]
+body:
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options: [Claude Code, Cursor, Codex]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Gandalf version (from the plugin manifest), tool version, Node version, OS.
+      placeholder: Gandalf 0.2.0, Claude Code 2.x, Node 22, macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Install or update, A hook or guard rule, floor-guard, memory bank, A skill, Docs, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a hook, include the rule id from the message (for example push-main or secret-in-content).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The command, edit or prompt that triggered it. Strip any secrets, tokens and private paths first.
+    validations:
+      required: true

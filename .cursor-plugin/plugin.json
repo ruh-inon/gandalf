@@ -1,0 +1,24 @@
+{
+  "name": "gandalf",
+  "displayName": "Gandalf",
+  "description": "Engineering workflow for any project: scope, grill, design, ADRs, tickets, security, code review, gap and standards checks, QA, deploy readiness, retros, stakeholder updates. Built to sit on top of obra/superpowers.",
+  "version": "0.2.0",
+  "author": {
+    "name": "Ruhul"
+  },
+  "repository": "https://github.com/ruh-inon/gandalf",
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "architecture",
+    "code-review",
+    "security",
+    "qa",
+    "adr"
+  ],
+  "category": "developer-tools",
+  "skills": "./skills/",
+  "agents": "./agents/",
+  "rules": "./rules/",
+  "hooks": "./hooks/hooks-cursor.json"
+}

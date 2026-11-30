@@ -1,12 +1,12 @@
 ---
 name: scope
-description: Write a one-page spec that defines scope - problem, users, acceptance criteria, non-goals, non-functional requirements, risks. Saves to docs/specs/. Use when an ask needs a written agreement on what "done" means before planning or building.
+description: Write a one-page spec that defines scope - problem, users, acceptance criteria, non-goals, non-functional requirements, risks. Saves to memory-bank/specs/. Use when an ask needs a written agreement on what "done" means before planning or building.
 phase: shape
 ---
 
 # Scope a feature
 
-Output: `docs/specs/YYYY-MM-DD-<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/templates/spec.md`.
+Output: `memory-bank/specs/YYYY-MM-DD-<slug>.md` from `spec-template.md` next to this file, plus a `todo.md` row that links it (`gandalf:memory`).
 
 ## Steps
 

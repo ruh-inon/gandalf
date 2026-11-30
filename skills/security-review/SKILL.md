@@ -6,7 +6,7 @@ phase: review
 
 # Security review
 
-Pick the mode from the request: **threat-model** for a design or a new flow, **audit** for code. Read `docs/standards.md` for the project's security rules first.
+Pick the mode from the request: **threat-model** for a design or a new flow, **audit** for code. Read `memory-bank/standards.md` for the project's security rules first.
 
 ## Threat-model mode
 
@@ -18,7 +18,7 @@ Pick the mode from the request: **threat-model** for a design or a new flow, **a
 ## Audit mode
 
 1. **Scope.** For a diff: `git diff <base>...HEAD`. For a module or service: map its entry points first.
-2. **Dispatch** the `gandalf:security-reviewer` agent with the scope and the file list. For a large scope, split by area and run agents in parallel.
+2. **Dispatch** the security reviewer in a fresh-context subagent (the `gandalf:security-reviewer` agent; in Codex, brief a subagent with `../../agents/security-reviewer.md`) with the scope and the file list. For a large scope, split by area and run them in parallel.
 3. **Check at least:**
    - Authentication and authorization on every entry point. Authz checked server-side, per object (IDOR).
    - Input handling: injection (SQL, command, template, path), deserialization, SSRF, file upload.
@@ -27,7 +27,7 @@ Pick the mode from the request: **threat-model** for a design or a new flow, **a
    - Crypto: no home-made crypto, safe defaults, constant-time comparison for secrets.
    - Dependencies and supply chain: new or unpinned dependencies, risky install scripts, CI permissions.
    - Abuse: rate limits, resource exhaustion, unbounded queries.
-4. **Verify every finding** before reporting. Each must read "this input -> this wrong outcome" with file:line. Drop anything you can't reproduce on paper.
+4. **Verify every finding** before reporting and rank its evidence: file:line < walked the path < ran it < reproduced it. Each must read "this input -> this wrong outcome" with file:line at least. Drop anything weaker.
 5. **Report** by severity (Critical, High, Medium, Low), each with a concrete fix. Say what you did not cover.
 
 ## Rules

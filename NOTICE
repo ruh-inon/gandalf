@@ -1,11 +1,51 @@
-Gandalf includes material adapted from these MIT-licensed projects:
+Gandalf
+Copyright (c) 2026 Ruhul. Licensed under the MIT License (see LICENSE).
 
-- obra/superpowers, Copyright (c) 2025 Jesse Vincent
-  https://github.com/obra/superpowers
-  (installed alongside Gandalf as a separate plugin; not copied)
+Gandalf builds on obra/superpowers, Copyright (c) 2025 Jesse Vincent
+(MIT, https://github.com/obra/superpowers). superpowers is installed
+alongside Gandalf as its own plugin; none of its files are copied here.
+
+Gandalf includes material adapted from these MIT-licensed projects:
 
 - mattpocock/skills, Copyright (c) 2026 Matt Pocock
   https://github.com/mattpocock/skills
-  skills/grill is adapted from `grilling`; skills/code-review borrows the
-  standards + spec two-axis idea and the code-smell baseline from `code-review`;
-  skills/tickets borrows the handoff idea from `handoff`.
+  skills/grill is adapted from `grilling`, and flags answers that contradict
+  the code as `grill-with-docs` does; skills/code-review borrows the
+  standards + spec two-axis idea and the code-smell baseline from
+  `code-review`; skills/tickets borrows the handoff idea from `handoff`;
+  skills/retro is adapted from `retro`; the one test for when an ADR is
+  worth writing (skills/adr, skills/design) comes from `domain-modeling`.
+
+- addyosmani/agent-skills, Copyright (c) 2025 Addy Osmani
+  https://github.com/addyosmani/agent-skills
+  The quality-floor checks (floor-guard.js, the weakened-check hook rule),
+  the light-review skip rule, the adversarial pass, the Definition of Done
+  section and the source-driven rule are adapted from its
+  constraint-driven, doubt-driven and source-driven development skills.
+
+- cursor/plugins pstack, Copyright (c) 2026 Lauren Tan
+  https://github.com/cursor/plugins (pstack/)
+  skills/retro borrows the fix-at-the-highest-level ladder from `correct`;
+  the evidence ladder is adapted from `blast-radius`.
+
+Each of these projects is distributed under the MIT License, whose
+permission notice is reproduced here as it requires:
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to permit
+  persons to whom the Software is furnished to do so, subject to the
+  following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+  NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+  USE OR OTHER DEALINGS IN THE SOFTWARE.

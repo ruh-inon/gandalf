@@ -6,7 +6,7 @@ phase: review
 
 # Gap check
 
-Output: a traceability table in the reply. Save it to `docs/qa/<slug>-gap-check.md` if the user wants it kept.
+Output: a traceability table in the reply. Save it to `memory-bank/qa/<slug>-gap-check.md` if the user wants it kept.
 
 ## Steps
 

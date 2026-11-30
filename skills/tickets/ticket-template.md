@@ -1,7 +1,7 @@
 ---
 type: ticket
-id: T-NNNN
-status: todo          # todo | doing | review | done
+id: T-NNN             # same ID as its todo.md row
+status: open          # open | doing | blocked | done | dropped (keep in step with the row)
 owner:
 level:                # junior | senior | staff (optional)
 spec:
@@ -10,7 +10,7 @@ depends_on: []
 estimate:             # S | M | L
 ---
 
-# T-NNNN <Title>
+# T-NNN <Title>
 
 ## Why
 <Two lines; link the spec.>
@@ -21,7 +21,7 @@ estimate:             # S | M | L
 
 ## Where to start
 - Files/modules:
-- Pattern to follow (docs/standards.md):
+- Pattern to follow (memory-bank/standards.md):
 - Similar example:
 
 ## Pitfalls
