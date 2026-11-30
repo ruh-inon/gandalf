@@ -16,5 +16,5 @@
 - [ ] Version bumped in all five manifests and `package.json`, if the change type needs it
 - [ ] `SKILLS.md` and `rules/gandalf.mdc` regenerated with `npm run index`, not edited by hand
 - [ ] A new hook rule has a test for each tool format, and ships as a warning first
-- [ ] No project names, stacks, private paths or secrets added
+- [ ] No project names, private paths or secrets added; stack rules only in a stack pack with an owner and tests
 - [ ] README, `GUIDE.md` and the workflow table updated if people call this directly
