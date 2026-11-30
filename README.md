@@ -126,7 +126,7 @@ tests/            structure, hook, floor-guard and memory-bank tests (node --tes
 | Hook | Blocks | Asks |
 |---|---|---|
 | `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/now.md` when there is one (Claude Code, Codex; Cursor loads the rules as a rule, which points at `now.md`) |
-| `guard-bash` | force-push (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env` |
+| `guard-bash` | force-push, including a `+` refspec (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master (by name, `refs/heads/main`, `--all`, or a plain `git push` while on main), `push --mirror`, deleting remote branches or tags, `gh` merges, approvals, repo deletes, renames, settings and API writes, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env`. Git options before the subcommand (`git -C dir push`) don't hide a command. |
 | `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/` before the user said yes (`memory-bank-create`) |
 
 Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISABLED=push-main,env-read`.
