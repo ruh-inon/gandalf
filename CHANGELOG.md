@@ -24,6 +24,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `GUIDE.md`: a plain-English user guide covering where to start, daily use, and what the guards do.
 - Two always-on rules: check official docs for new framework versions, and rank evidence.
 - ADR 0001 and the new-skill bar in `CLAUDE.md`.
+- Open-source housekeeping: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0), `SECURITY.md` with private reporting, issue and PR templates, Dependabot for GitHub Actions, and `.gitattributes` so scripts keep LF line endings on Windows.
 
 ### Changed
 
@@ -35,6 +36,7 @@ Borrow practices, not packs, from addyosmani/agent-skills, mattpocock/skills and
 - `lint-config` covers more linters (Biome, Stylelint, PMD, SpotBugs, detekt, flake8, pylint, mypy).
 - Reviewer dispatch is described in tool-neutral words, with a Codex and a no-subagent fallback. Agents gain `readonly: true`.
 - `security-review` ranks evidence before reporting.
+- CI runs on Node 18, 22 and 24, with actions pinned to commit SHAs and checkout credentials not persisted. Install steps use the public `ruh-inon/gandalf` source instead of SSH URLs. `NOTICE` names every borrowed source and carries the MIT permission notice. The README opens with what Gandalf is and a quick start.
 - `grill` calls out answers that contradict the code, an ADR or the standards. `adr` and `design` share one test for when an ADR is worth writing: hard to reverse, surprising without context, and a real trade-off (from mattpocock/skills `domain-modeling`).
 
 ### Fixed

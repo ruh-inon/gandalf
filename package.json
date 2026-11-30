@@ -4,7 +4,18 @@
   "private": true,
   "description": "Gandalf engineering workflow plugin for Claude Code, Cursor and Codex",
   "license": "MIT",
-  "engines": { "node": ">=18" },
+  "author": "Ruhul",
+  "homepage": "https://github.com/ruh-inon/gandalf#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ruh-inon/gandalf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ruh-inon/gandalf/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js",
     "index": "node scripts/build-skills-index.js",

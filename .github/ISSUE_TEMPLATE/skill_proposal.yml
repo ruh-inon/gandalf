@@ -1,0 +1,36 @@
+name: Skill or rule proposal
+description: Propose a new skill, hook rule or change to the workflow. Needs an observed failure.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gandalf stays lean on purpose. A new skill needs an **observed failure from a real session**, and the fix should live at the highest level that works: a hook or check, then a line in an existing skill, then a new skill. Check the rejected list in [ADR 0001](https://github.com/ruh-inon/gandalf/blob/main/docs/adr/0001-borrow-practices-not-packs.md) first.
+  - type: textarea
+    id: failure
+    attributes:
+      label: What went wrong
+      description: What the agent did in a real session, and what it cost you.
+    validations:
+      required: true
+  - type: textarea
+    id: why-not-existing
+    attributes:
+      label: Why the existing pieces don't fix it
+      description: Which skill, rule line or hook you'd expect to catch this, and why it doesn't.
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Smallest fix that would work
+      options: [A hook rule or check, A line in an existing skill, A new skill, Not sure]
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: What it does and when it runs. If it borrows from another project, link it and its license.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security issue
+    url: https://github.com/ruh-inon/gandalf/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Read the user guide
+    url: https://github.com/ruh-inon/gandalf/blob/main/GUIDE.md
+    about: Where to start, daily use, and what the guards do.
