@@ -48,7 +48,8 @@ function render() {
   const rows = [];
   for (const phase of PHASES) {
     for (const s of skills.filter((x) => x.phase === phase).sort((a, b) => a.name.localeCompare(b.name))) {
-      rows.push(`| ${phase} | \`gandalf:${s.name}\` | ${s.description} |`);
+      const pack = s.stack ? `Stack pack (${s.stack}). ` : '';
+      rows.push(`| ${phase} | \`gandalf:${s.name}\` | ${pack}${s.description} |`);
     }
     for (const [p, name, desc] of SUPERPOWERS.filter((x) => x[0] === phase)) {
       rows.push(`| ${p} | \`superpowers:${name}\` | ${desc} |`);

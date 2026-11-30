@@ -133,6 +133,24 @@ for (const f of fs.readdirSync(path.join(ROOT, 'agents'))) {
   });
 }
 
+test('stack packs have an owner, a checklist and a reviewer code-review dispatches', () => {
+  // ADR 0003: the core stays stack-agnostic; stack standards live in packs with a fixed shape.
+  const skillsDir = path.join(ROOT, 'skills');
+  const packs = fs.readdirSync(skillsDir).filter((d) => fm(path.join(skillsDir, d, 'SKILL.md')).stack);
+  assert.ok(packs.length <= 2, `${packs.length} stack packs: at three, move them into separate installs (ADR 0003)`);
+  const review = fs.readFileSync(path.join(skillsDir, 'code-review', 'SKILL.md'), 'utf8');
+  for (const pack of packs) {
+    const meta = fm(path.join(skillsDir, pack, 'SKILL.md'));
+    assert.match(meta.owner || '', /^[A-Za-z0-9-]+$/, `${pack}: a stack pack needs owner: <GitHub login>`);
+    assert.ok(fs.existsSync(path.join(skillsDir, pack, 'checklist.md')), `${pack}: a stack pack needs checklist.md next to SKILL.md`);
+    const reviewer = `${pack}er`;
+    assert.ok(fs.existsSync(path.join(ROOT, 'agents', `${reviewer}.md`)), `${pack}: a stack pack needs agents/${reviewer}.md`);
+    const row = review.split('\n').find((l) => l.includes(`gandalf:${reviewer}\``));
+    assert.ok(row, `code-review's panel has no row for gandalf:${reviewer}`);
+    assert.ok(row.includes(`../${pack}/checklist.md`), `code-review's ${reviewer} row must hand it ../${pack}/checklist.md`);
+  }
+});
+
 test('README counts and lists every skill', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const skills = fs.readdirSync(path.join(ROOT, 'skills'));

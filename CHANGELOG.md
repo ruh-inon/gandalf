@@ -8,12 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 - `java-spring-hexagonal-review` skill (phase `review`): a backend lead's review of Java and Spring Boot code. It reads the project's rules from the base branch before forming an opinion, reviews the changed lines plus what they touch, checks one file further before flagging (migrations before "missing index", the security config before "no authz", the Java version before a virtual-thread finding), and tags every finding Certain, Likely or Possible. The checklist next to it covers hexagonal boundaries, data integrity, queries, transactions around remote calls, threading and virtual threads (version-aware pinning, `ThreadLocal`, pool sizing), resource leaks, Flyway and Liquibase migration safety, API and event compatibility, security, logging and tests.
 - `java-spring-hexagonal-reviewer` agent: the same lens as a read-only reviewer.
-- [ADR 0003](docs/adr/0003-stack-review-skills-in-core.md): stack review skills ship in core, one per stack, named for the stack.
+- Stack packs ([ADR 0003](docs/adr/0003-stack-packs.md)): the core stays stack-agnostic, and stack-specific standards live in packs. A pack goes in only for a stack the team ships, with `stack:` and `owner:` frontmatter, a checklist, a read-only reviewer, and a `code-review` row naming the files that trigger it. The project's own standards override it. A structure test checks each pack and fails at a third, the cue to move packs into separate installs. Java and Spring Boot is the first and only pack.
 
 ### Changed
 
-- `code-review` adds the Java reviewer to its panel when a diff touches Java or Spring code.
-- `CLAUDE.md` rule 3, `CONTRIBUTING.md` and the PR template: core skills stay stack-neutral, and stack knowledge goes only in a skill named for its stack.
+- `code-review` adds the Java reviewer to its panel when a diff touches `.java`, Maven or Gradle files, Spring config, or Flyway/Liquibase migrations. Light mode covers every axis in the panel, the stack pack included.
+- `CLAUDE.md` rule 3 becomes "core is stack-agnostic; stack packs carry the stack", with an "Adding a stack pack" section. `CONTRIBUTING.md` and the PR template match.
+- `SKILLS.md` marks stack packs and names their stack.
 
 ## [0.2.0] - 2026-11-29
 

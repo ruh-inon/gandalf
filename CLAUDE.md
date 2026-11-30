@@ -14,7 +14,7 @@ One core, three thin adapters. `skills/`, `agents/` and `hooks/scripts/` are sha
 
 1. **Lean.** A skill is under 700 words (aim for 500), a description under 350 characters, an agent under 400 words. Descriptions load in every session; write them as "what it does + when to use it".
 2. **Don't duplicate superpowers.** If superpowers covers it, reference `superpowers:<skill>` instead of writing our own.
-3. **Project-agnostic.** No project names or paths baked in. Core skills stay stack-neutral; stack knowledge goes only in a skill named for its stack that fires on that stack's code (`java-spring-hexagonal-review`, [ADR 0003](docs/adr/0003-stack-review-skills-in-core.md)). Project specifics live in each project's `memory-bank/` and `AGENTS.md`.
+3. **Core is stack-agnostic; stack packs carry the stack.** No project names or paths anywhere. Core skills hold no stack rules; they only route to packs. Stack-specific standards live in stack packs, one per stack the team ships, each with an owner and tests. `code-review` adds a pack when the diff touches its files, and a project's `memory-bank/standards.md` overrides it ([ADR 0003](docs/adr/0003-stack-packs.md)). Project specifics live in each project's `memory-bank/` and `AGENTS.md`.
 4. **Plain names.** kebab-case, verb or noun that says what it does (`code-review`, `gap-check`). Folder name equals `name:`. Every skill has a `phase:`.
 5. **Hooks fail open and stay fast.** Any error exits 0; no network. Every rule declares what an `ask` becomes where the tool can't ask (Cursor edits, Codex), and has a test in `tests/hooks.test.js` for each tool format. When several rules match, the strictest decision wins. Stay silent on a pass; never print an explicit allow, which can skip the tool's own approval. A new rule that asks or blocks ships as a warning for one minor version first, so a false positive can't stall every project at once. Two exceptions: a rule that only enforces a yes the user must give anyway, with a trigger that can't fire otherwise (`memory-bank-create`), and an ask before a destructive remote action (`push-mirror`, `push-delete`, `gh-remote`), where a false positive costs a confirmation and a miss can't be undone.
 6. **Tool-neutral skill text.** Never write `${CLAUDE_PLUGIN_ROOT}` or a tool-specific tool name in a skill. Refer to files "next to this file" and to reviewers as fresh-context subagents, with the Codex fallback (`../../agents/<name>.md` as the brief).
@@ -42,3 +42,12 @@ Run on this repo, `floor-guard.js` flags its own patterns and test fixtures. Tha
 2. End it with a `Next:` line naming the following skill.
 3. Add it to the table in `skills/workflow/SKILL.md` and `README.md`, and to `GUIDE.md` if people call it directly.
 4. `npm run check`, then commit `feat(skill/<name>): ...`.
+
+## Adding a stack pack
+
+A pack's bar is a stack the team ships and an owner who keeps it current, instead of an observed failure. Everything in "Adding a skill" applies, plus:
+
+1. `stack:` and `owner:` (a GitHub login) in the skill's frontmatter, and `checklist.md` next to `SKILL.md`. The skill says project rules override it.
+2. A read-only reviewer agent named after the skill (`<skill>er`, like `java-spring-hexagonal-reviewer`).
+3. A row in the `skills/code-review/SKILL.md` panel naming the files that trigger the pack, with its checklist.
+4. The structure test checks all three, and fails at a third pack: the cue to move packs into separate installs ([ADR 0003](docs/adr/0003-stack-packs.md)).

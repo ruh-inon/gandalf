@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review a diff or PR on four axes in parallel - standards and patterns, spec and implementation gaps, security, and tests - with verified findings ranked by severity. Has a coaching mode for reviewing a teammate's PR. Use before merging any change or when asked to review a branch or PR.
+description: Review a diff or PR on four axes in parallel - standards and patterns, spec and implementation gaps, security, and tests - with verified findings ranked by severity. Has a coaching mode for a teammate's PR. Use before merging any change or when asked to review a branch or PR.
 phase: review
 ---
 
@@ -14,7 +14,7 @@ Base: from the user or the PR, else the merge-base with main. Run `git diff <bas
 
 Run the floor guard from the repo root: `node <this skill's folder>/floor-guard.js --base <base>` (`floor-guard.js` sits next to this file). It flags changes that lower the quality bar. Each finding is fixed or gets a written reason. Exit 2 means it couldn't run; say so.
 
-**Light mode** when the diff touches 2 files or fewer, under 50 changed lines, and nothing in auth, payments, data access, migrations, config or CI: review all four axes yourself in one pass and skip the fan-out. Otherwise run the full panel.
+**Light mode** when the diff touches 2 files or fewer, under 50 changed lines, and nothing in auth, payments, data access, migrations, config or CI: review every axis yourself in one pass and skip the fan-out. Otherwise run the full panel.
 
 ## 2. Find the sources
 
@@ -31,9 +31,9 @@ Run each axis in its own fresh-context subagent, all at once. Brief each with th
 | `gandalf:spec-reviewer` | Every AC implemented and tested; nothing extra or missing (implementation gaps) |
 | `gandalf:security-reviewer` | Only if the diff touches auth, input handling, secrets, data access, dependencies or CI |
 | `gandalf:test-reviewer` | Tests prove the behaviour, cover edges and failure paths, are deterministic |
-| `gandalf:java-spring-hexagonal-reviewer` | Java or Spring changes only; give it `../java-spring-hexagonal-review/checklist.md` |
+| `gandalf:java-spring-hexagonal-reviewer` | Java pack: when the diff touches `.java`, Maven or Gradle files, Spring config, or Flyway/Liquibase migrations; give it `../java-spring-hexagonal-review/checklist.md` |
 
-Claude Code and Cursor load these as plugin agents; in Codex, brief a subagent per axis with `../../agents/<name>.md`. With no subagents, run the axes yourself one at a time and say so.
+In Codex, brief a subagent per axis with `../../agents/<name>.md`. With no subagents, run the axes yourself one at a time and say so.
 
 Also check yourself, by blast radius: data integrity and migrations, transactions mixed with remote calls, concurrency, resource leaks, performance (N+1 queries, unbounded loops or results), API backwards compatibility, observability of new failure paths.
 

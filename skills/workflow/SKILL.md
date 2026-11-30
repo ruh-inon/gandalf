@@ -25,7 +25,7 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 | Gap check | "Did we build everything the spec asked?" | `gandalf:gap-check` |
 | Standards | "Does this module follow our patterns?" (not just the diff) | `gandalf:standards-check` |
 | Security | Deep audit of a diff, module or service | `gandalf:security-review` |
-| Java review | A Java or Spring Boot diff, PR or module | `gandalf:java-spring-hexagonal-review` (`gandalf:code-review` adds its reviewer on Java diffs) |
+| Stack pack: Java | A Java or Spring Boot review or module audit | `gandalf:java-spring-hexagonal-review` (`gandalf:code-review` adds it on Java diffs; the project's standards win) |
 | QA | Test plan from a spec | `gandalf:qa-test-plan` |
 | QA fix | A bug report from QA or production | `gandalf:qa-fix` |
 | Ship | Before a deploy or release | `gandalf:deploy-check`, then `superpowers:finishing-a-development-branch` |

@@ -2,6 +2,8 @@
 name: java-spring-hexagonal-review
 description: Java and Spring Boot review as a senior backend lead - hexagonal boundaries, data integrity, queries, transactions, threading and virtual threads, leaks, migrations, API compatibility - with verified, confidence-tagged findings. Use when asked for a Java or Spring review or a module audit; gandalf:code-review adds it on Java diffs.
 phase: review
+stack: Java, Spring Boot
+owner: ruh-inon
 ---
 
 # Java, Spring Boot and hexagonal review
