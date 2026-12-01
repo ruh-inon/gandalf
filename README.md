@@ -28,7 +28,7 @@ Three steps to start: **install** once per machine, **set up** once per repo, th
 
 ## Install
 
-**Claude Code** takes one command. It adds the marketplace, installs Gandalf, and brings in [superpowers](https://github.com/obra/superpowers), the build loop Gandalf runs on:
+**Claude Code** takes one command. It adds the marketplace and installs Gandalf with everything it needs:
 
 ```bash
 claude plugin install gandalf --marketplace ruh-inon/gandalf
@@ -51,7 +51,7 @@ git clone https://github.com/ruh-inon/gandalf.git ~/.cursor/plugins/local/gandal
 
 **Your whole team (recommended):** an admin opens Dashboard → Plugins & MCPs → Team Marketplaces → Add Marketplace → Import from Repo, and adds `https://github.com/ruh-inon/gandalf`. Set Gandalf to **Default On** or **Required**, and turn on Auto Refresh. The Teams plan allows one team marketplace.
 
-**Then add superpowers:** in Agent chat, run `/add-plugin superpowers`.
+**Then add Gandalf's dependency:** in Agent chat, run `/add-plugin superpowers`. Gandalf uses it under the hood; you keep working through Gandalf.
 
 </details>
 
@@ -64,7 +64,7 @@ git clone https://github.com/ruh-inon/gandalf.git ~/.cursor/plugins/local/gandal
 codex plugin marketplace add ruh-inon/gandalf
 ```
 
-1. In Codex, open `/plugins` and install **Gandalf** and **superpowers** from the Gandalf marketplace.
+1. In Codex, open `/plugins` and install **Gandalf** and its dependency **superpowers** from the Gandalf marketplace. Codex can't install dependencies by itself yet.
 2. Run `/hooks` and trust Gandalf's hooks. Codex skips them until you do, and asks again after every update that changes a hook script.
 
 </details>
@@ -103,7 +103,7 @@ Just say what you want, in plain words. Gandalf picks the steps.
 | You say | What happens |
 |---|---|
 | "Add CSV export to the reports page" | Scope it, plan it, build it test-first, review it |
-| "I have a rough idea, help me think it through" | `brainstorming` and `grill` ask questions until it's clear |
+| "I have a rough idea, help me think it through" | `grill` asks numbered questions, each with a suggested answer, until it's clear |
 | "QA found this bug: ..." | `qa-fix` reproduces it, writes a failing test, fixes it, writes the retest note |
 | "Review my branch" | `code-review` runs reviewers in parallel, plus the floor guard |
 | "Are we ready to ship?" | `deploy-check` gives a go or no-go, with evidence |
@@ -120,7 +120,7 @@ Gandalf leaves merging, approving and deploying to you, and asks before anything
 ## How it works
 
 <p align="center">
-  <img src=".github/assets/workflow.svg" alt="Five steps: Shape (brainstorm and grill), Plan (scope and writing-plans), Build (test-driven), Review (code-review) and Ship (deploy-check). Guards watch every command and edit in every step. The floor guard runs at Review and Ship. Every step reads and writes the memory bank." width="100%">
+  <img src=".github/assets/workflow.svg" alt="Five steps: Shape (grill), Plan (scope), Build (test-first), Review (code-review) and Ship (deploy-check). Guards watch every command and edit in every step. The floor guard runs at Review and Ship. Every step reads and writes the memory bank." width="100%">
 </p>
 
 - **Five steps, sized to the risk.** A typo fix goes straight to a light review. A risky feature gets every step, plus design, a threat model and QA.
@@ -132,8 +132,8 @@ Gandalf leaves merging, approving and deploying to you, and asks before anything
 | Your task | What to run |
 |---|---|
 | Typo, small fix, config tweak | Fix it, then `code-review`. Small diffs get a light pass. |
-| Normal feature | `scope`, then `writing-plans`, build test-first, then `code-review` and `gap-check` |
-| Fuzzy idea | `brainstorming` and `grill` first, then as above |
+| Normal feature | `scope`, then a step-by-step plan, build test-first, then `code-review` and `gap-check` |
+| Fuzzy idea | `grill` first, then as above |
 | Big or risky (architecture, data, auth, payments, migrations) | Add `design`, `adr` and `security-review`. Review adds a "prove it's unsafe" pass. |
 | Bug from QA or production | `qa-fix` |
 | Before a release | `deploy-check` |
@@ -144,36 +144,34 @@ Two steps are never skipped: review, and running the real checks before saying "
 
 | | |
 |---|---|
-| Skills | 19 Gandalf + 12 superpowers used by the workflow |
+| Skills | 19 Gandalf skills, from a fuzzy idea to a safe release |
 | Agents | 6 read-only reviewers and advisors |
 | Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
 | Stack packs | 1: Java and Spring Boot, hexagonal (`gandalf:java-spring-hexagonal-review`). The core stays stack-agnostic; packs carry each stack's standards, and your repo's standards override them ([ADR 0003](docs/adr/0003-stack-packs.md)) |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
 | Index | [`SKILLS.md`](SKILLS.md): every skill, when to use it, in workflow order |
 
-**Built on [obra/superpowers](https://github.com/obra/superpowers), not instead of it.** superpowers runs the build loop (brainstorming, plans, TDD, debugging). Gandalf adds what a team needs around it. It borrows practices, not packs, from addyosmani/agent-skills, mattpocock/skills and cursor/plugins pstack; see [ADR 0001](docs/adr/0001-borrow-practices-not-packs.md).
-
 **One core, three tools.** The same skills, reviewers and guards everywhere, through thin adapters.
 
 ## Every skill, by phase
 
-| Phase | Skill |
+| Phase | What to use |
 |---|---|
 | Not sure where to start | `gandalf:workflow` |
-| Shape a fuzzy ask | `superpowers:brainstorming` -> `gandalf:grill` |
+| Shape a fuzzy ask | `gandalf:grill` |
 | Define scope and "done" | `gandalf:scope` |
 | Architecture | `gandalf:design` -> `gandalf:adr` |
 | Threat model | `gandalf:security-review` |
-| Plan | `superpowers:writing-plans`, or `gandalf:tickets` for people |
-| Build | `superpowers:subagent-driven-development` + `superpowers:test-driven-development` |
+| Plan | Say "plan it" for a step-by-step plan the agent follows, or `gandalf:tickets` to hand the work to people |
+| Build | Say "build it": task by task, test first |
 | Cut model cost | `gandalf:delegate` (strong model decides, a cheaper one types, you check the diff) |
-| Debug | `superpowers:systematic-debugging` |
+| Debug | Describe the bug: Gandalf finds the root cause before it changes code |
 | Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise; judged against the base branch's standards) |
 | Implementation gaps | `gandalf:gap-check` |
 | Standards and patterns | `gandalf:standards-check` |
 | Java stack pack | `gandalf:java-spring-hexagonal-review` (hexagonal boundaries, JPA, transactions, threading, migrations, API compatibility; `gandalf:code-review` adds it on Java diffs) |
 | QA | `gandalf:qa-test-plan`, `gandalf:qa-fix` |
-| Ship | `gandalf:deploy-check` -> `superpowers:finishing-a-development-branch` |
+| Ship | `gandalf:deploy-check`, then finish the branch and open the PR |
 | Tell people | `gandalf:update <exec\|pm\|po\|qa\|devops\|ux\|eng>` |
 | Learn from mistakes | `gandalf:retro` (you start it) |
 | Keep project memory current | `gandalf:memory` (at checkpoints, or say "update memory") |
@@ -221,7 +219,7 @@ Gandalf has two layers, and they update differently.
   claude plugin marketplace update gandalf && claude plugin update gandalf@gandalf
   ```
 
-  Then run `/reload-plugins` in any session that's already open. superpowers moves to its latest release on the same update.
+  Then run `/reload-plugins` in any session that's already open. Gandalf's dependency updates with it.
 - **Codex.** Run `codex plugin marketplace upgrade gandalf`. It refreshes the marketplace and Gandalf's files. If `/plugins` still shows the old version, reinstall it there. Then trust the hooks again with `/hooks`, because Codex skips a changed hook script until you do.
 - **Cursor.** With a team marketplace and Auto Refresh on, updates arrive by themselves within about 10 minutes, or an admin clicks **Refresh**. For a local install, run `git -C ~/.cursor/plugins/local/gandalf pull`, then **Developer: Reload Window**. Cloud agents that are already running keep the version they started with.
 
@@ -239,10 +237,10 @@ Found a security issue? Please report it privately: [SECURITY.md](SECURITY.md). 
 <summary>Repo layout</summary>
 
 ```
-.claude-plugin/   Claude Code manifest + marketplace (lists gandalf + superpowers)
+.claude-plugin/   Claude Code manifest + marketplace (lists gandalf and its dependency)
 .cursor-plugin/   Cursor manifest
 .codex-plugin/    Codex manifest
-.agents/plugins/  Codex marketplace (lists gandalf + superpowers)
+.agents/plugins/  Codex marketplace (lists gandalf and its dependency)
 .github/          CI, issue and PR templates, README images (assets/)
 skills/           one folder per skill: SKILL.md, plus its template or script
 agents/           architect, security-, standards-, spec-, test-, java-spring-hexagonal-reviewer
@@ -257,4 +255,4 @@ tests/            structure, hook, floor-guard and memory-bank tests (node --tes
 
 ## Credits and license
 
-Gandalf is [MIT licensed](LICENSE). It builds on obra/superpowers and adapts material from mattpocock/skills, addyosmani/agent-skills and cursor/plugins pstack, all MIT. See [NOTICE](NOTICE) for what came from where. The illustrations in `.github/assets/` are original artwork made for this repo.
+Gandalf is [MIT licensed](LICENSE). It builds on [obra/superpowers](https://github.com/obra/superpowers), installed alongside as a dependency, and borrows practices from mattpocock/skills, addyosmani/agent-skills and cursor/plugins pstack, all MIT ([ADR 0001](docs/adr/0001-borrow-practices-not-packs.md)). See [NOTICE](NOTICE) for what came from where. The illustrations in `.github/assets/` are original artwork made for this repo.
