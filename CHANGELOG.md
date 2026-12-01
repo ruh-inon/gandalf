@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 A release that changes what `setup-project` writes into your repo has a **Per-repo refresh** section. Run `setup-project` again in each repo to pick it up.
 
+## [Unreleased]
+
+### Changed
+
+- README redesign: install, repo setup and everyday use come first, written for someone new to Gandalf. Cursor and Codex install steps sit in their own expandable sections. A "How it works" diagram shows the five steps, where the guards and floor guard sit, and the memory bank every step reads and writes. New hero illustration. Both images are original SVGs in `.github/assets/`. The "Tell people" row no longer breaks the skills table.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
