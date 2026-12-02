@@ -89,10 +89,11 @@ Once per repo. If a teammate already did it and committed the result, skip this.
 It asks before it creates anything, then:
 
 - creates the project's memory bank, `memory-bank/`, and asks whether to commit it or keep it out of git
+- adopts a memory bank another tool made (like Cline's), if there is one: a short card recommends switching to Gandalf, with your files archived unchanged, or keeping both, and it waits for your pick
 - drafts `memory-bank/standards.md` from your real code, marking anything it guessed
 - writes a short Gandalf block to `AGENTS.md` with your real build, test and lint commands (plus an `@AGENTS.md` line in `CLAUDE.md` if you have one, since Claude Code skips `AGENTS.md` then)
 - offers `.claude/settings.json`, so Claude Code teammates get Gandalf when they open the repo
-- moves an older Gandalf `docs/` layout into the bank, again only with a yes
+- moves an older Gandalf `docs/` layout into the bank, again only with a yes. A `docs/` Gandalf didn't make stays put
 
 You see every change before it's saved. Commit it so the whole team shares one setup.
 
@@ -197,9 +198,9 @@ The guards are a seatbelt, not a lock: hooks fail open, so a bug in Gandalf neve
 
 | Hook | Blocks | Asks |
 |---|---|---|
-| `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/now.md` when there is one (Claude Code, Codex; Cursor loads the rules as a rule, which points at `now.md`) |
+| `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/now.md` when there is one (Claude Code, Codex; Cursor loads the rules as a rule, which points at `now.md`). A bank another tool made gets a pointer instead, until the user adopts it |
 | `guard-bash` | force-push, including a `+` refspec (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master (by name, `refs/heads/main`, `--all`, or a plain `git push` while on main), `push --mirror`, deleting remote branches or tags, `gh` merges, approvals, repo deletes, renames, settings and API writes, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env`. Git options before the subcommand (`git -C dir push`) don't hide a command. |
-| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/` before the user said yes (`memory-bank-create`) |
+| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/`, or adding Gandalf's files to a bank another tool made, before the user said yes (`memory-bank-create`) |
 
 Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISABLED=push-main,env-read`.
 

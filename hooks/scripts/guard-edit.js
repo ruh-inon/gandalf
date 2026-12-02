@@ -21,11 +21,26 @@ const RULES = {
   newBank: { id: 'memory-bank-create', decision: 'ask', fallback: 'deny' },
 };
 
-// True when this edit would create the project's memory-bank/ folder: the user decides that, not the agent.
-function createsBank(dir, full) {
+const memoryBank = () => require(path.join(__dirname, '..', '..', 'skills', 'memory', 'memory-bank.js'));
+
+// 'new' when this edit would create the project's memory-bank/ folder, 'foreign' when it would add a file in
+// Gandalf's layout to a bank another tool made. The user decides both, not the agent. Editing what's there is fine.
+function claimsBank(dir, full) {
   const rel = path.relative(dir, full).split(path.sep);
-  return rel.length > 1 && rel[0] === 'memory-bank' && !fs.existsSync(path.join(dir, 'memory-bank'));
+  if (rel.length < 2 || rel[0] !== 'memory-bank') return null;
+  if (!fs.existsSync(path.join(dir, 'memory-bank'))) return 'new';
+  if (fs.existsSync(full)) return null;
+  try {
+    const mb = memoryBank();
+    return mb.LAYOUT.has(rel[1]) && mb.survey(dir).state === 'foreign' ? 'foreign' : null;
+  } catch {
+    return null; // fail open for this rule only; the other checks on this edit still count
+  }
 }
+const CLAIM_REASONS = {
+  new: 'This edit would create memory-bank/. Ask the user first (the memory skill asks whether to create it and whether to commit it or keep it out of git).',
+  foreign: "memory-bank/ here was made by another tool, and Gandalf hasn't adopted it. Ask the user first: the memory skill's adopt step shows them the options.",
+};
 
 // Shared with floor-guard so the hook and the review agree on what counts.
 const floorGuard = () => require(path.join(__dirname, '..', '..', 'skills', 'code-review', 'floor-guard.js'));
@@ -68,9 +83,8 @@ safe(() => {
       hits.push({ rule: RULES.lintConfig, reason: `Changing lint config (${base}). Confirm this isn't weakening a check to get green.` });
     }
     const full = path.resolve(dir, file || '');
-    if (!disabled('memory-bank-create') && file && createsBank(dir, full)) {
-      hits.push({ rule: RULES.newBank, reason: 'This edit would create memory-bank/. Ask the user first (the memory skill asks whether to create it and whether to commit it or keep it out of git).' });
-    }
+    const claim = !disabled('memory-bank-create') && file && claimsBank(dir, full);
+    if (claim) hits.push({ rule: RULES.newBank, reason: CLAIM_REASONS[claim] });
     const marker = !disabled('weakened-check') && weakened(text, old, full);
     if (marker) {
       hits.push({ rule: RULES.weakened, reason: `This edit to ${base} adds a check silencer or test skip (${marker}). Confirm it's needed and leave the reason next to it.` });

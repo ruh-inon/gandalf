@@ -1,6 +1,6 @@
 {
   "name": "gandalf",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Engineering workflow for any project: scope, grill, design, ADRs, tickets, security, code review, gap and standards checks, QA, deploy readiness, retros, stakeholder updates. Built to sit on top of obra/superpowers.",
   "author": { "name": "Ruhul" },
   "repository": "https://github.com/ruh-inon/gandalf",

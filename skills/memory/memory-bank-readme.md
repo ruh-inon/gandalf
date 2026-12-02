@@ -20,7 +20,7 @@ This folder is the project's memory: what we decided, what's next, what's broken
 | `done.md` | Finished in the last 14 days. |
 | `specs/` `design/` `adr/` `plans/` `tickets/` `qa/` | Docs for open work. |
 | `runbooks/` | Deploy, rollback and operations. Always current. |
-| `archive/` | Finished rows by month (`YYYY-MM.md`) and the docs that went with them. |
+| `archive/` | Finished rows by month (`YYYY-MM.md`) and the docs that went with them. A memory bank another tool kept here before Gandalf sits unchanged in `before-gandalf-<date>/`. |
 
 ## Tables
 
