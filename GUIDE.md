@@ -31,7 +31,8 @@ If a teammate already did this, skip it. Otherwise run `setup-project`:
 It will:
 
 - ask you two things before it creates anything: may it create the memory bank (see [Your project's memory bank](#6-your-projects-memory-bank)), and should the bank be committed with the code or kept out of git? Nothing happens until you answer.
-- move an older Gandalf `docs/` layout into the bank, if the repo has one. It asks first here too, and leaves your product docs where they are.
+- adopt a memory bank another tool made, if the repo has one (like Cline's `activeContext.md` and `progress.md`). You get one short card with its recommendation and why: switch to Gandalf with your files archived unchanged, keep both side by side, or not now. Nothing changes until you pick.
+- move an older Gandalf `docs/` layout into the bank, if the repo has one. It asks first here too, and leaves your product docs where they are. A `docs/` Gandalf didn't make stays put; the bank links to it.
 - draft `memory-bank/standards.md` from your real code. Anything it guessed is marked `(inferred - confirm)`, so check those.
 - add a short Gandalf block to `AGENTS.md` with your real build, test and lint commands
 - offer `.claude/settings.json`, so Claude Code teammates get Gandalf when they open the repo
@@ -122,7 +123,7 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 - reading or editing a `.env` file
 - changing lint config
 - adding a check silencer or a test skip (`@ts-ignore`, `eslint-disable`, `# noqa`, `it.skip` and friends)
-- creating `memory-bank/` by writing into it, before you've said yes to the bank
+- creating `memory-bank/` by writing into it, or adding Gandalf's files to a bank another tool made, before you've said yes
 
 **Not every tool can ask**
 
@@ -159,7 +160,7 @@ Gandalf's rules tell the agent to leave these to you, or ask first. The guards b
 - running a migration or an infrastructure change
 - force-pushing, or pushing straight to `main` (guarded)
 - posting review comments or sending messages
-- creating the memory bank, or keeping it out of git, before you say yes (guarded)
+- creating the memory bank, adopting another tool's, or keeping it out of git, before you say yes (guarded)
 - committing its setup before you confirm
 - saying "done" without running the real tests and lint, and showing you what ran
 
@@ -182,7 +183,8 @@ memory-bank/
 
 How it works:
 
-- **It asks first.** Gandalf never creates the bank, moves `docs/` into it or adds it to `.gitignore` without your yes.
+- **It asks first.** Gandalf never creates the bank, adopts one another tool made, moves `docs/` into it or adds it to `.gitignore` without your yes.
+- **Already have one from another tool?** Gandalf spots it and shows you one short card. **Switch** moves your files to `archive/before-gandalf-<date>/`, unchanged, and Gandalf builds its own from them. **Keep both** leaves your files alone and adds Gandalf's next to them. **Not now** changes nothing. It recommends one and says why in a line. Nothing is ever deleted.
 - **Committed or local, your call.** Commit it and the team shares one memory, reviewed in PRs like code. Keep it out of git and it lives only on your machine. Either way the choice is written down as `D-001`.
 - **Only current work at the top.** Mark a row `done` or `dropped` and the archive step moves it to `done.md`, then to `archive/` after 14 days, with the docs that only it used. Links are fixed as files move.
 - **Kept current at checkpoints:** a decision, work started, merged or dropped, end of a session. Say "update memory" any time.
@@ -197,6 +199,7 @@ Never put secrets or personal data in it.
 | A skill doesn't start by itself | Call it by name. |
 | The agent doesn't know Gandalf's rules | Start a new session. In Cursor, check that the `gandalf` rule shows under Settings, Rules. |
 | The agent doesn't know what's in flight | Check `memory-bank/now.md`, then say "update memory". |
+| Gandalf says another tool made the memory bank | Say "adopt the memory bank" and pick from the card. Until then it reads the bank but adds nothing. |
 | Codex ignores the guards | Run `/hooks` and trust Gandalf's hooks. Needed again after each update. |
 | A guard blocked something you need | Run it yourself, or turn that one rule off for the session. |
 | The floor guard flags something that's fine | Write why in the PR. There's no ignore marker, on purpose. |

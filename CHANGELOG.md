@@ -6,9 +6,29 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+Bring Gandalf into a project that already keeps a memory bank from another tool, without losing a line and only on the user's pick ([ADR 0004](docs/adr/0004-adopt-another-tools-memory-bank.md)).
+
+### Per-repo refresh
+
+Nothing to re-run for most repos. If a repo had another tool's memory bank (Cline style: `activeContext.md`, `progress.md` and so on) when you ran `setup-project`, 0.3 added Gandalf's files next to it without asking. Say "adopt the memory bank" there: the card lets you switch fully or keep both.
+
+### Added
+
+- `memory-bank.js adopt`: spots a `memory-bank/` another tool made and prints one short decision card for the user. It names what it found and recommends one path with a one-line reason, in at most five plain bullets, with the other choices in a line each. **Switch to Gandalf** moves every file, unchanged, to `archive/before-gandalf-<date>/` (`git mv` when tracked), checks each one byte for byte, lays out Gandalf's files and lists where each old file's content goes. **Keep both** adds Gandalf's files and never touches theirs. **Not now** changes nothing. It recommends Keep both while a tool's setup file (`.clinerules`, `.roo/`, `.cursor/rules/`, `AGENTS.md` and others) still points at the files, and Switch otherwise. The bank stays in or out of git as it is; files git has never seen add one question. The pick is recorded in `decisions.md`.
+- The session hook points at another tool's bank ("read it for context, don't add Gandalf's files") instead of staying silent, and in a bank kept side by side tells the agent not to edit the other tool's files.
+
 ### Changed
 
+- `memory-bank-create` also asks (blocks in Cursor and Codex) before an edit adds a file in Gandalf's layout to a bank another tool made.
+- `setup-project` runs `adopt` first when `memory-bank/` exists, and links a `docs/` Gandalf didn't make instead of moving it. The `memory` skill, the always-on rules, `GUIDE.md` and the README cover adopting.
 - README redesign: install, repo setup and everyday use come first, written for someone new to Gandalf. Cursor and Codex install steps sit in their own expandable sections. A "How it works" diagram shows the five steps, where the guards and floor guard sit, and the memory bank every step reads and writes. New hero illustration. Both images are original SVGs in `.github/assets/`. The "Tell people" row no longer breaks the skills table. The README guides people through Gandalf skills only; superpowers is named just where Cursor and Codex users install it, and in the credits.
+
+### Fixed
+
+- `init` added Gandalf's files next to another tool's memory bank without asking, and took the git choice from `.gitignore`. Now `init`, `next`, `check`, `archive` and `migrate` refuse to write into another tool's bank and point at `adopt`, and an empty `memory-bank/` folder no longer counts as the user's git choice.
+- `migrate` took any `docs/` with `adr/` or `specs/` for Gandalf's old layout, so a team's own ADRs could be moved. It now moves `docs/` only when Gandalf made it (an older Gandalf block in `AGENTS.md` or `CLAUDE.md` points at it, or `docs/standards.md` came from Gandalf's template). Anything else stays put and gets linked from the tables; `--other-docs` moves it when the user asks.
 
 ## [0.3.0] - 2026-11-30
 
