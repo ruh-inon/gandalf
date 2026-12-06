@@ -35,19 +35,20 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 
 ## Where things live in a project
 
-Every skill reads and writes the project's memory bank. `gandalf:memory` creates it once the user says yes, keeps the tables current and archives finished work:
+Every skill reads and writes the project's memory bank. `gandalf:memory` creates it once the user says yes, keeps it current and archives finished work. One file per item, so a team commits it and merges without conflicts:
 
 ```
 memory-bank/
-  now.md            # read first: focus, in flight, blocked, next (40 lines max)
+  focus.md          # read first: what the team is on (the lead keeps it)
+  now/<you>.md      # your in flight, blocked, next (40 lines max; only you edit it)
+  decisions/        # one file per decision; big ones link an ADR
+  todo/             # one file per feature, change request, tweak or ticket
+  patches/          # one file per hotfix, bug, follow-up or debt
   standards.md      # coding standards, patterns, layering rules (the source for standards checks)
-  decisions.md      # D-001... every decision; big ones link an ADR
-  todo.md           # T-001... features, change requests, tweaks
-  patches.md        # P-001... hotfixes, bugs, follow-ups, debt
-  done.md           # finished in the last 14 days
-  specs/ design/ adr/ plans/ tickets/ qa/   # docs for open work
+  specs/ design/ adr/ plans/ qa/   # docs for open work
   runbooks/         # deploy, rollback, operations
-  archive/          # finished rows by month, and their docs
+  archive/          # finished items by month, and their docs
+  index.md          # every open item, generated; local/ is personal. Neither is committed.
 ```
 
 If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`) once. Don't create it yourself: the user says yes first, and picks whether it's committed or kept out of git. Until then, hand docs over in the chat.

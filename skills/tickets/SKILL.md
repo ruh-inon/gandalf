@@ -1,12 +1,12 @@
 ---
 name: tickets
-description: Break an agreed spec or plan into tickets an engineer can pick up - vertical slices with context, acceptance criteria, pitfalls and "ask if" triggers, sized to the assignee's level. Saves to memory-bank/tickets/. Use when work is handed to people rather than built by Claude.
+description: Break an agreed spec or plan into tickets an engineer can pick up - vertical slices with context, acceptance criteria, pitfalls and "ask if" triggers, sized to the assignee's level. Saves each as a to-do in memory-bank/todo/. Use when work is handed to people rather than built by Claude.
 phase: plan
 ---
 
 # Tickets
 
-Output: one file per ticket, `memory-bank/tickets/T-NNN-<slug>.md` from `ticket-template.md` next to this file, plus an ordered list with dependencies in the reply. Each ticket is a to-do: take its ID from `gandalf:memory`'s `next T` and add its `todo.md` row.
+Output: each ticket is a to-do item. Create it with `gandalf:memory`'s `new todo "<title>" --owner <who>`, then fill the file it prints from `ticket-template.md` next to this file: add the template's extra front matter lines below the ones `new` wrote, and its sections as the body. Plus an ordered list with dependencies in the reply, linking each file.
 
 ## Steps
 

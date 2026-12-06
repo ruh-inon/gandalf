@@ -108,7 +108,7 @@ Just say what you want, in plain words. Gandalf picks the steps.
 | "QA found this bug: ..." | `qa-fix` reproduces it, writes a failing test, fixes it, writes the retest note |
 | "Review my branch" | `code-review` runs reviewers in parallel, plus the floor guard |
 | "Are we ready to ship?" | `deploy-check` gives a go or no-go, with evidence |
-| "Update memory" | `memory` brings `now.md` and the tables up to date |
+| "Update memory" | `memory` brings your now file and the decision, to-do and patch files up to date |
 
 Not sure where to start? Run the `workflow` skill. You can call any skill by name the same way:
 
@@ -198,9 +198,9 @@ The guards are a seatbelt, not a lock: hooks fail open, so a bug in Gandalf neve
 
 | Hook | Blocks | Asks |
 |---|---|---|
-| `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/now.md` when there is one (Claude Code, Codex; Cursor loads the rules as a rule, which points at `now.md`). A bank another tool made gets a pointer instead, until the user adopts it |
-| `guard-bash` | force-push, including a `+` refspec (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master (by name, `refs/heads/main`, `--all`, or a plain `git push` while on main), `push --mirror`, deleting remote branches or tags, `gh` merges, approvals, repo deletes, renames, settings and API writes, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env`. Git options before the subcommand (`git -C dir push`) don't hide a command. |
-| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/`, or adding Gandalf's files to a bank another tool made, before the user said yes (`memory-bank-create`) |
+| `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/focus.md`, your own `memory-bank/now/<you>.md` and the items in flight (Claude Code, Codex; Cursor loads the rules as a rule, which points at them). A bank another tool made gets a pointer instead, until the user adopts it |
+| `guard-bash` | force-push, including a `+` refspec (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master (by name, `refs/heads/main`, `--all`, or a plain `git push` while on main), `push --mirror`, deleting remote branches or tags, `gh` merges, approvals, repo deletes, renames, settings and API writes, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env`, moving, renaming or deleting another tool's memory bank files the user chose to keep (`memory-bank-keep-both`). Git options before the subcommand (`git -C dir push`) don't hide a command. |
+| `guard-edit` | secrets or private keys in new content | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/`, or adding Gandalf's files to a bank another tool made, before the user said yes (`memory-bank-create`), editing kept files from another tool's bank or dropping links to them (`memory-bank-keep-both`). Warns when an edit rewrites most of a shared bank file (`memory-bank-rewrite`) |
 
 Turn everything off with `GANDALF_HOOKS=off`, or single rules with `GANDALF_DISABLED=push-main,env-read`.
 

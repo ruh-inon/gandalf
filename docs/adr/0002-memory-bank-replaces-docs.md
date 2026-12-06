@@ -1,6 +1,6 @@
 # 0002. One memory bank per project replaces docs/
 
-- Status: Accepted
+- Status: Accepted. The table layout and `next` are superseded by [ADR 0005](0005-memory-bank-one-file-per-item.md); the rest stands.
 - Date: 2026-11-29
 - Links: [ADR 0001](0001-borrow-practices-not-packs.md), `skills/memory/`
 

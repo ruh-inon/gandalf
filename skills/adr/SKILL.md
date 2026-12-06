@@ -6,7 +6,7 @@ phase: design
 
 # Architecture Decision Record
 
-Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this file, plus a `decisions.md` row that links it (`gandalf:memory`). If the repo keeps ADRs elsewhere in its own format, write there and link that file from the row.
+Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this file, plus a decision item that links it (`gandalf:memory`'s `new decision`). If the repo keeps ADRs elsewhere in its own format, write there and link that file from the row.
 
 ## Steps
 
@@ -18,7 +18,7 @@ Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this fil
    - Consequences: what gets easier, what gets harder, what we now must do (migrations, runbooks, monitoring).
    - Status: `Proposed`, until the user accepts it.
 3. **Link both ways.** The ADR links its spec and design; add the ADR link to them.
-4. **Superseding:** never edit an accepted ADR's decision. Write a new ADR, set the old one's status to `Superseded by NNNN`, and link both ways. Mark the old decision row `superseded` with the new ID in `Why`.
+4. **Superseding:** never edit an accepted ADR's decision. Write a new ADR, set the old one's status to `Superseded by NNNN`, and link both ways. Set the old decision item's `status:` to `superseded` and link the new one in its Why.
 
 ## Rules
 
