@@ -10,7 +10,7 @@ Output: `memory-bank/design/YYYY-MM-DD-<slug>.md` from `design-template.md` next
 
 ## Steps
 
-1. **Read before designing.** The spec, `memory-bank/standards.md`, existing ADRs in `memory-bank/adr/`, and the real code around the change: modules, data model, contracts, deployment. The design must fit what exists.
+1. **Read before designing.** The spec, `memory-bank/standards.md` (its `Style:` line says the architecture in use), existing ADRs in `memory-bank/adr/`, and the real code around the change: modules, data model, contracts, deployment. The design must fit what exists; changing the style itself is an option to weigh here, never a default.
 2. **Restate the forces.** Requirements (with AC IDs), constraints (budget, team skills, deadlines, compliance), and the quality attributes that matter most here: security, stability, performance, scalability, durability, operability.
 3. **Offer 2-3 real options.** Include "do nothing / defer" when it's viable. For each option:
    - how it works, in a few lines or a small diagram;

@@ -1,6 +1,6 @@
 # Engineering standards
 
-The rules Gandalf's review and standards-check skills hold this repo to. Keep it short and specific to this codebase; don't repeat what linters enforce. Mark guesses `(inferred - confirm)`.
+The rules Gandalf's review and standards-check skills hold this repo to. They describe how this codebase is built today, not an ideal from elsewhere. Keep it short and specific; don't repeat what linters enforce. Mark guesses `(inferred - confirm)` and proposed new rules `(suggested - confirm)`.
 
 ## Stack
 - Languages and versions:
@@ -8,9 +8,11 @@ The rules Gandalf's review and standards-check skills hold this repo to. Keep it
 - Build and gates: `<build>`, `<test>`, `<lint>`
 
 ## Architecture
+- Style (what the code does today; per module if mixed): <!-- small, MVC, layered, ports and adapters (hexagonal/clean/onion), MVVM, feature modules, modular monolith or component UI -->
 - Module boundaries and allowed dependency direction:
 - Where business logic lives (and where it must not):
-- Patterns in use (e.g. hexagonal ports/adapters, CQRS, repository):
+- Patterns in use (e.g. repository, CQRS, DDD aggregates, events):
+- Enforced by (architecture tests, lint rules):
 
 ## Code
 - Error handling:
@@ -34,6 +36,10 @@ The rules Gandalf's review and standards-check skills hold this repo to. Keep it
 - AuthN/AuthZ approach:
 - Data classification and PII handling:
 - Dependency policy:
+
+## Baseline exceptions
+Reviews also apply Gandalf's stack-agnostic baseline (clean code, errors, security, tests, observability). List only what this repo does differently on purpose, with the reason, so reviews stop flagging it.
+-
 
 ## Definition of Done
 The same list for every change; acceptance criteria live in the spec. Trim it to what this team means by done.

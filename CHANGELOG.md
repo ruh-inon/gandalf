@@ -6,6 +6,29 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+Gandalf now reads a codebase's real architecture before holding it to anything, and reviews any stack against one stack-agnostic baseline. An MVC or layered Java app no longer gets hexagonal findings, and a .NET, Kotlin Android, PHP or Go team gets architecture-aware reviews without a stack pack ([ADR 0006](docs/adr/0006-detect-architecture-before-standards.md)).
+
+### Per-repo refresh
+
+In each repo with a `memory-bank/standards.md`, run `standards-detect` once. It shows a short card with the architecture it found and proposes only additions: a `Style:` line, an "Enforced by" line and a "Baseline exceptions" section (both new in `standards-template.md`). Nothing changes until you say save. Repos without a `Style:` line still work: reviews run the detector's one-line summary instead.
+
+### Added
+
+- `standards-detect` skill: reads the code, names its architecture with the evidence and a confidence, lists the standards the repo already has, and drafts `memory-bank/standards.md` to match, plus at most five gaps marked `(suggested - confirm)`. One short card, saved only on a yes, never overwriting.
+- `standards-detect.js`: read-only, no dependencies, no network. Per unit (each stack in the repo): languages, frameworks, folder and file-name roles, which way internal imports point, framework imports in the domain, and ranked styles (small, MVC, layered, ports and adapters, MVVM, feature modules, modular monolith, component UI), flagging a mixed codebase and whether hexagonal rules apply. Also finds docs, agent rule files (`AGENTS.md`, `.cursor/rules/`, Copilot instructions, Kiro steering, Spec Kit constitution), ADRs, lint config, architecture tests (ArchUnit, Konsist, NetArchTest, Deptrac, go-arch-lint, import-linter, dependency-cruiser, Packwerk and more) and CI. `--brief` prints one line per unit for reviews. Checked against eight well-known open-source repos (Spring PetClinic, buckpal, Now in Android, ardalis CleanArchitecture, go-clean-template, bulletproof-react, domain-driven-hexagon, koel), each named correctly in under 0.2 seconds.
+- `architecture-styles.md`: what good looks like in each style, its common drift, and the architecture test that keeps it true per ecosystem; plus DDD, CQRS and events as overlays, and how to handle a codebase moving between styles.
+- `best-practices.md`: about seventy checkable rules for any language (design, clean code, errors, input and data, APIs, security per OWASP Top 10:2025 and ASVS 5.0, tests, observability, performance, concurrency, config, dependencies, docs), each with an ID reviewers cite.
+
+### Changed
+
+- `code-review` takes the style from `standards.md` (or the detector) and holds code to that style's rules, never another's, with the baseline as every axis's floor.
+- The Java pack's hexagonal section applies only to ports-and-adapters code; elsewhere it checks boundaries against the recorded style and never suggests moving to hexagonal. Its data, JPA, transaction, threading and migration checks apply to all Java code.
+- `standards-reviewer` reads the style and the baseline, cites baseline IDs, skips recorded exceptions, and with no style recorded holds new code to the code around it.
+- `setup-project` drafts standards through `standards-detect`; `standards-check` audits against the style and the baseline; `design` and the architect reviewer work within the recorded style.
+- The always-on rules say to follow the code's own architecture, never another.
+
 ## [0.5.0] - 2026-12-06
 
 A team can now commit the memory bank and merge PRs without conflicts: one file per item, no shared counters, a generated index, and a now file per person ([ADR 0005](docs/adr/0005-memory-bank-one-file-per-item.md)). Also fixes four adopt-flow bugs a field test on a Java repo found.

@@ -1,6 +1,6 @@
 # 0003. Core stays stack-agnostic; stack packs carry stack standards
 
-- Status: Accepted
+- Status: Accepted, amended by [ADR 0006](0006-detect-architecture-before-standards.md) (a pack's architecture rules apply only where the code uses that architecture)
 - Date: 2026-11-30
 - Links: [ADR 0001](0001-borrow-practices-not-packs.md), `skills/java-spring-hexagonal-review/`, `agents/java-spring-hexagonal-reviewer.md`
 

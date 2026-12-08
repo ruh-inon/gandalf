@@ -33,7 +33,7 @@ It will:
 - ask you two things before it creates anything: may it create the memory bank (see [Your project's memory bank](#6-your-projects-memory-bank)), and should the bank be committed with the code or kept out of git? Nothing happens until you answer.
 - adopt a memory bank another tool made, if the repo has one (like Cline's `activeContext.md` and `progress.md`). You get one short card with its recommendation and why: switch to Gandalf with your files archived unchanged, keep both side by side, or not now. Nothing changes until you pick.
 - move an older Gandalf `docs/` layout into the bank, if the repo has one. It asks first here too, and leaves your product docs where they are. A `docs/` Gandalf didn't make stays put; the bank links to it.
-- draft `memory-bank/standards.md` from your real code. Anything it guessed is marked `(inferred - confirm)`, so check those.
+- draft `memory-bank/standards.md` from your real code with `standards-detect`. It works out the architecture you already use (MVC, layered, hexagonal, MVVM, feature modules...) and the rules you already have, and writes those down, not someone else's ideal. Anything it guessed is marked `(inferred - confirm)` and any new rule it proposes `(suggested - confirm)`, so check those. It saves nothing until you say yes.
 - add a short Gandalf block to `AGENTS.md` with your real build, test and lint commands
 - offer `.claude/settings.json`, so Claude Code teammates get Gandalf when they open the repo
 
@@ -90,10 +90,11 @@ Whatever the size, the work gets its own small file in the memory bank. Features
 ### Other handy skills
 
 - `gap-check`: "Did we build everything the spec asked for?"
-- `standards-check`: health check of a whole module against `memory-bank/standards.md`.
+- `standards-detect`: "what are our standards?" Reads the code, names its architecture with the evidence, lists the rules already in place (docs, lint, architecture tests), and drafts `memory-bank/standards.md` to match, with the few gaps worth a rule. Rerun it when the codebase has moved on. Works for any language: .NET, Kotlin, PHP, Go, Java, Python, TypeScript.
+- `standards-check`: health check of a whole module against `memory-bank/standards.md`, its architecture style and the baseline.
 - `memory`: "update memory". Brings your now file and the bank's items up to date and archives finished work. Gandalf also runs it at checkpoints.
 - `security-review`: threat-model a design, or audit code.
-- `java-spring-hexagonal-review`: "review this Spring PR". Gandalf's Java stack pack. The core works for any language; a stack pack adds what good looks like in one stack, and your repo's `memory-bank/standards.md` still wins. This one is a backend lead's pass over Java and Spring Boot code: hexagonal boundaries, data integrity, JPA queries, transactions, threading and virtual threads, migrations and API compatibility. It reads your standards first, checks one file further before it flags anything, and tags each finding Certain, Likely or Possible. `code-review` adds the same reviewer by itself when a diff touches Java.
+- `java-spring-hexagonal-review`: "review this Spring PR". Gandalf's Java stack pack. The core works for any language; a stack pack adds what good looks like in one stack, and your repo's `memory-bank/standards.md` still wins. This one is a backend lead's pass over Java and Spring Boot code: boundaries (hexagonal rules only if your code is hexagonal; an MVC or layered app is checked as MVC or layered), data integrity, JPA queries, transactions, threading and virtual threads, migrations and API compatibility. It reads your standards first, checks one file further before it flags anything, and tags each finding Certain, Likely or Possible. `code-review` adds the same reviewer by itself when a diff touches Java.
 - `code-review` on a teammate's PR: coaching mode, with teachable notes. It drafts comments and never posts them unless you ask.
 - `delegate`: "do the typing on a cheaper model". The strong model makes the calls and writes a tight brief, a cheaper model does the edits, and nothing counts until the checks pass and the diff is read. In Claude Code, `/model opusplan` does the same split for a whole session: it plans on Opus and builds on Sonnet. In Cursor and Codex, run the saved plan in a new session set to a cheaper model.
 - `retro`: the agent keeps making the same mistake? Run this. It turns the mistake into a check, a test or a rule.

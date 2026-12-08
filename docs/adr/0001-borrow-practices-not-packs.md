@@ -31,6 +31,7 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 | poteto-mode, the principle skills, model panels, formal verification | pstack | One person's high-autonomy style; three frontier models per review |
 | Handoff, pause, session pickup | all three | This is the memory bank, designed separately |
 | The gru-minion plugin, or a model-routing skill | DreamRunnerMoshi/gru_minion | Its CLI gives a cheap model an unsandboxed shell and sends code to OpenRouter vendors; its own data shows higher total cost in 2 of 3 model pairs; superpowers already picks a model per task. Its doctrine lives on in `delegate` |
+| A stack pack per language (.NET, Kotlin Android, PHP, Go...) | Considered in ADR 0006 | ADR 0006: detect the code's architecture and use one stack-agnostic baseline instead. A pack still needs a stack the team ships and an owner (ADR 0003) |
 | PR-side agents: auto-fix on push, policy-based auto-approval (Claude Ship, Nov 2026) | Anthropic | They run server-side against GitHub rules; a local plugin can't hold that gate. Approval stays with people. Use Claude Ship itself if a team wants it |
 
 ## Consequences

@@ -23,9 +23,10 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 | Verify | Before claiming done | `superpowers:verification-before-completion` |
 | Review | Any diff before merge | `gandalf:code-review` (runs standards, spec, security, tests in parallel) |
 | Gap check | "Did we build everything the spec asked?" | `gandalf:gap-check` |
-| Standards | "Does this module follow our patterns?" (not just the diff) | `gandalf:standards-check` |
+| Standards | Set or refresh standards from the code's real architecture | `gandalf:standards-detect` |
+| Standards check | "Does this module follow our patterns?" (not just the diff) | `gandalf:standards-check` |
 | Security | Deep audit of a diff, module or service | `gandalf:security-review` |
-| Stack pack: Java | A Java or Spring Boot review or module audit | `gandalf:java-spring-hexagonal-review` (`gandalf:code-review` adds it on Java diffs; the project's standards win) |
+| Stack pack: Java | A Java or Spring Boot review or module audit | `gandalf:java-spring-hexagonal-review` (`gandalf:code-review` adds it on Java diffs; hexagonal rules only for hexagonal code; project standards win) |
 | QA | Test plan from a spec | `gandalf:qa-test-plan` |
 | QA fix | A bug report from QA or production | `gandalf:qa-fix` |
 | Ship | Before a deploy or release | `gandalf:deploy-check`, then `superpowers:finishing-a-development-branch` |
