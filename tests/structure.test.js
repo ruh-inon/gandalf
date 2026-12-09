@@ -43,6 +43,32 @@ test('installing Gandalf pulls in superpowers', () => {
   assert.ok(json('.agents/plugins/marketplace.json').plugins.some((p) => p.name === 'superpowers'), 'Codex marketplace lists superpowers');
 });
 
+test('superpowers is pinned to one reviewed commit in both marketplaces', () => {
+  // Without a pin every install follows obra/superpowers' main branch, and its text is injected into each session.
+  const files = ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json'];
+  const [claude, codex] = files.map((f) => json(f).plugins.find((p) => p.name === 'superpowers').source);
+  for (const [i, source] of [claude, codex].entries()) {
+    assert.match(String(source.sha), /^[0-9a-f]{40}$/, `${files[i]}: "sha" is the full lowercase commit id`);
+    assert.match(String(source.ref), /^v\d+\.\d+\.\d+$/, `${files[i]}: "ref" names the release tag that commit belongs to`);
+  }
+  assert.strictEqual(codex.sha, claude.sha, 'both marketplaces pin the same superpowers commit');
+  assert.strictEqual(codex.ref, claude.ref, 'both marketplaces name the same superpowers tag');
+});
+
+test('team repos and the install commands follow the stable branch', () => {
+  // main can hold merged work that isn't released yet. stable only moves to a tagged release.
+  const source = json('skills/setup-project/project-settings.json').extraKnownMarketplaces.gandalf.source;
+  assert.strictEqual(source.ref, 'stable', 'skills/setup-project/project-settings.json: the marketplace source sets "ref": "stable"');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const installs = [...readme.matchAll(/(?:--marketplace|marketplace add) ruh-inon\/gandalf(@[\w./-]+)?/g)];
+  assert.ok(installs.length >= 4, 'README.md has the Claude Code and Codex install commands');
+  for (const [cmd, ref] of installs) assert.strictEqual(ref, '@stable', `README.md: "${cmd}" should end in @stable`);
+  // A clone made before stable existed has never heard of the branch, so the switch has to fetch first.
+  const cursorSwitch = readme.split('\n').find((line) => line.includes('switch stable'));
+  assert.ok(cursorSwitch, 'README.md says how to move a Cursor local clone to stable');
+  assert.match(cursorSwitch, /\bfetch\b.*\bswitch stable\b/, 'README.md: the Cursor switch runs `fetch` before `switch stable`');
+});
+
 test('Cursor and Codex manifests point at real paths inside the plugin', () => {
   const cursor = json('.cursor-plugin/plugin.json');
   const codex = json('.codex-plugin/plugin.json');

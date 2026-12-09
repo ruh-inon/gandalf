@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "gandalf",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
       "source": {
         "source": "local",
@@ -23,7 +23,9 @@
       "description": "obra/superpowers: brainstorming, plans, TDD, subagent-driven development, debugging, verification. Gandalf builds on it.",
       "source": {
         "source": "url",
-        "url": "https://github.com/obra/superpowers.git"
+        "url": "https://github.com/obra/superpowers.git",
+        "ref": "v7.0.2",
+        "sha": "22f0b463e7a5e579904dd6211a520321035526f7"
       },
       "policy": {
         "installation": "AVAILABLE",

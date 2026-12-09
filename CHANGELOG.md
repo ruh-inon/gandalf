@@ -6,6 +6,21 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-09
+
+Installs now hold still until a release says otherwise. superpowers is pinned to one reviewed release, and the install commands and team repos follow a `stable` branch that only moves when a release is tagged.
+
+### Per-repo refresh
+
+In each repo that uses Claude Code's auto-install, run `setup-project` again and say yes to auto-install. It adds `"ref": "stable"` to the Gandalf marketplace entry in `.claude/settings.json` and shows the diff first. If you installed Gandalf yourself before this release, you still follow `main`: "Which branch you follow" in the [README](README.md#updating) has the two commands to switch.
+
+### Changed
+
+- superpowers is pinned to `v7.0.2` (commit `22f0b46`) in both marketplace files, by tag and by commit. Before, every install and update took whatever was on its main branch that day, and its session text loads into every session. To move the pin, change `ref` and `sha` in both files after reading the superpowers release notes.
+- The Claude Code and Codex install commands, the Cursor local clone and `project-settings.json` follow the `stable` branch. `main` can hold merged work that isn't released yet without it reaching anyone.
+- README: how to switch an install to `stable`, how to hold a repo on one tag, and the maintainer steps for tagging, moving `stable` and moving the superpowers pin. `CONTRIBUTING.md` and `CLAUDE.md` name the same steps.
+- Tests: both marketplace files pin the same superpowers tag and commit; `project-settings.json` and every README install command name `stable`; the Cursor switch command fetches before it switches.
+
 ## [0.7.0] - 2026-12-09
 
 Gandalf's hard rules now have something behind them that doesn't fail open. Until now every "never" lived in hooks that let the call through when they crash or stall. Claude Code checks deny rules before auto mode and before any hook, in every permission mode, so `setup-project` now offers a small deny list as the backstop. Prompted by Anthropic's "Rethinking Claude Code Best Practices" talk and the current Claude Code docs.
