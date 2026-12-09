@@ -195,3 +195,87 @@ test('reviews hold code to its own architecture style, never one it does not use
   assert.match(read('skills/setup-project/standards-template.md'), /- Style \(what the code does today/);
   assert.match(read('skills/standards-check/SKILL.md'), /Never audit against a style the code doesn't use/);
 });
+
+test('every hook entry sets a short timeout, so a stall fails open in seconds', () => {
+  // Claude Code waits 600 s for a command hook by default; Cursor and Codex have their own defaults.
+  for (const file of ['hooks.json', 'hooks-cursor.json', 'hooks-codex.json']) {
+    const cfg = json(`hooks/${file}`);
+    for (const groups of Object.values(cfg.hooks)) {
+      for (const g of groups) {
+        for (const h of g.hooks || [g]) {
+          assert.ok(Number.isFinite(h.timeout) && h.timeout > 0 && h.timeout <= 10, `${file}: ${h.command} needs "timeout" of 10 s or less`);
+        }
+      }
+    }
+  }
+});
+
+// Claude Code Read rules use gitignore syntax; a leading / anchors at the project root in project settings.
+function readRuleMatches(rule, file) {
+  const m = rule.match(/^Read\(\/(.+)\)$/);
+  if (!m) return false;
+  const re = m[1]
+    .split('**/')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
+    .join('(?:.*/)?');
+  return new RegExp(`^${re}$`).test(file);
+}
+
+// Bash rules: `*` stands for any text, and a trailing " *" (the only wildcard) also matches the bare command.
+function bashRuleMatches(rule, command) {
+  const m = rule.match(/^Bash\((.+)\)$/);
+  if (!m) return false;
+  const body = m[1];
+  const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${body.split('*').map(esc).join('.*')}$`);
+  const bare = body.endsWith(' *') && body.indexOf('*') === body.length - 1 && command === body.slice(0, -2);
+  return bare || re.test(command);
+}
+
+test('the deny list setup-project offers blocks secrets and force-push, and nothing a team needs', () => {
+  const cfg = json('skills/setup-project/project-permissions.json');
+  assert.deepStrictEqual(Object.keys(cfg), ['permissions'], 'the deny list file holds permissions only');
+  assert.deepStrictEqual(Object.keys(cfg.permissions), ['deny'], 'a file merged into every repo must never add allow or ask rules');
+  const deny = cfg.permissions.deny;
+  assert.ok(deny.length <= 20, `keep the enforced set small (has ${deny.length})`);
+  for (const r of deny) assert.match(r, /^(Read\((\/|~\/)|Bash\(git push )/, `unexpected rule shape: ${r}`);
+
+  const reads = deny.filter((r) => r.startsWith('Read(/'));
+  const blocked = (f) => reads.some((r) => readRuleMatches(r, f));
+  for (const f of ['.env', '.env.local', 'apps/web/.env', 'apps/web/.env.development.local', '.env.production', 'certs/server.pem', 'deploy/tls.key', 'id_rsa', 'keys/id_ed25519']) {
+    assert.ok(blocked(f), `${f} should be denied`);
+  }
+  for (const f of ['.env.example', 'apps/api/.env.sample', '.env.template', 'src/env.ts', 'docs/environment.md', 'id_rsa.pub', 'keys.json']) {
+    assert.ok(!blocked(f), `${f} must stay readable`);
+  }
+  for (const home of ['Read(~/.ssh/**)', 'Read(~/.aws/**)']) assert.ok(deny.includes(home), `${home} missing`);
+
+  const bash = deny.filter((r) => r.startsWith('Bash('));
+  const stops = (c) => bash.some((r) => bashRuleMatches(r, c));
+  for (const c of ['git push --force', 'git push --force origin main', 'git push origin main --force', 'git push origin --force main', 'git push -f', 'git push -f origin feat', 'git push origin feat -f']) {
+    assert.ok(stops(c), `should deny: ${c}`);
+  }
+  for (const c of ['git push', 'git push origin feat', 'git push --force-with-lease origin feat', 'git push origin feat --force-with-lease', 'git push --follow-tags']) {
+    assert.ok(!stops(c), `must not deny: ${c}`);
+  }
+});
+
+test('skills, agents and always-on rules are worded plainly, never shouted', () => {
+  // Current models over-apply shouted rules; a rule that can't bend belongs in a hook or deny rule.
+  const files = [path.join(ROOT, 'hooks', 'rules.md')];
+  for (const dir of ['skills', 'agents']) {
+    const walk = (d) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (p.endsWith('.md')) files.push(p);
+      }
+    };
+    walk(path.join(ROOT, dir));
+  }
+  const shout = /\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|ABSOLUTELY|MANDATORY)\b|EXTREMELY[-_ ]IMPORTANT|YOU (MUST|DO NOT|SHOULD)/;
+  for (const f of files) {
+    const hit = fs.readFileSync(f, 'utf8').match(shout);
+    assert.ok(!hit, `${path.relative(ROOT, f)} shouts "${hit && hit[0]}"; say it plainly, or enforce it with a hook or deny rule`);
+  }
+});

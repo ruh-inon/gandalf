@@ -6,8 +6,8 @@ Gandalf is pre-1.0. Only the latest minor release gets security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.6.x | Yes |
-| < 0.6 | No |
+| 0.7.x | Yes |
+| < 0.7 | No |
 
 ## Reporting a vulnerability
 
@@ -32,7 +32,7 @@ Gandalf runs Node scripts on your machine: the hooks in `hooks/scripts/`, `skill
 
 ## What doesn't
 
-- **Hooks fail open by design.** If a hook script errors, the tool call goes through. The guards are a seatbelt against accidents, not a sandbox against a hostile agent or user. Don't rely on them as your only control.
+- **Hooks fail open by design.** If a hook script errors or passes its 10-second timeout, the tool call goes through. The guards are a seatbelt against accidents, not a sandbox against a hostile agent or user. Don't rely on them as your only control: in Claude Code, add the deny list `setup-project` offers (checked before any hook, and it doesn't fail open), and protect your default branch with a GitHub ruleset.
 - Guards turned off on purpose (`GANDALF_HOOKS=off`, `GANDALF_DISABLED=...`).
 - An agent not following a skill's instructions. Skills are guidance the model reads, not enforcement.
 - Issues in obra/superpowers, Claude Code, Cursor or Codex. Please report those to their maintainers.

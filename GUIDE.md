@@ -134,7 +134,10 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 
 If something is blocked and you really need it, run it yourself.
 
-The guards are a seatbelt, not a lock. The real lock for your remote is on GitHub: protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
+The guards are a seatbelt, not a lock. They fail open: if a hook crashes or runs past 10 seconds, the command goes through. Two things hold even then:
+
+- **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh` or `~/.aws`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
+- **A GitHub ruleset.** Protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
 
 **Floor guard (at review and before deploy)**
 
