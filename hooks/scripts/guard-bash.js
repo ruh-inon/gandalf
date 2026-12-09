@@ -17,8 +17,9 @@ const GIT_PUSH = new RegExp(`\\bgit((?:\\s+${GIT_OPT})*)\\s+push\\b([^|;&\\n]*)`
 const VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 const PROTECTED = /^(main|master)$/;
 
-// Regex rules run on the command with git's global options taken out. Push rules read the parsed push.
-// Where a tool can't ask (Codex), every "ask" here falls back to deny with a reason.
+// Every rule reads the live command: text that is only carried (a commit message, a search pattern, a heredoc
+// saved to a file) is blanked first, see shell-text.js. Regex rules also have git's global options taken out.
+// Push rules read the parsed push. Where a tool can't ask (Codex), every "ask" here falls back to deny with a reason.
 const RULES = [
   { id: 'force-push', decision: 'deny', push: (p) => p.force, reason: 'Force-push is blocked, and a + refspec counts. Use --force-with-lease on your own branch, and only when asked.' },
   { id: 'no-verify', decision: 'deny', test: skipsHooks, reason: 'Skipping git hooks (--no-verify, commit -n, core.hooksPath, HUSKY=0) is blocked. Fix what the hook reports.' },
@@ -28,7 +29,7 @@ const RULES = [
   { id: 'push-delete', decision: 'ask', push: (p) => p.deletes, reason: 'This push deletes branches or tags on the remote. Confirm the names first.' },
   { id: 'rm-rf-root', decision: 'deny', test: deletesRoot, reason: 'Recursive delete of a root or home path is blocked.' },
   { id: 'sql-destructive', decision: 'ask', re: /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i, reason: 'Destructive SQL. Confirm the target and that a backup exists.' },
-  { id: 'infra-apply', decision: 'ask', re: /\b(terraform|tofu)\s+(apply|destroy)\b|\bkubectl\s+(delete|apply)\b|\bhelm\s+(uninstall|upgrade)\b/, reason: 'Infrastructure change. Confirm environment and plan first.' },
+  { id: 'infra-apply', decision: 'ask', test: changesInfra, reason: 'Infrastructure change. Confirm environment and plan first.' },
   { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.(?!(?:example|sample|template)(?:\s|$))[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
   { id: 'gh-remote', decision: 'ask', test: (plain) => GH_REMOTE.test(plain) || ghApiWrite(plain), reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
 ];
@@ -47,6 +48,29 @@ function ghApiWrite(plain) {
 
 // Quoted text (a commit message, a heredoc line) is never a flag.
 const unquoted = (cmd) => cmd.replace(/"[^"]*"|'[^']*'/g, '""');
+
+// The live command. If the reader is missing, breaks or answers anything but the same-length string it promises,
+// the rules read the whole command, as they did before it existed.
+function liveText(cmd) {
+  try {
+    const out = require('./shell-text').liveText(cmd);
+    return typeof out === 'string' && out.length === cmd.length ? out : cmd;
+  } catch {
+    return cmd;
+  }
+}
+
+// terraform, kubectl or helm changing what is deployed. Asking for help, or a dry run that says so, changes
+// nothing: --dry-run alone, =client, =server or =true. --dry-run=none and =false are real runs.
+const INFRA = /\b(?:terraform|tofu)\s+(?:apply|destroy)\b|\bkubectl\s+(?:delete|apply)\b|\bhelm\s+(?:uninstall|upgrade)\b/;
+const CHANGES_NOTHING = /\s(?:--help|-help|-h|--dry-run(?:=(?:client|server|true))?)(?=\s|$)/;
+function changesInfra(plain) {
+  return plain.split(/[|;&\n()`]+/).some((seg) => {
+    const hit = INFRA.exec(seg);
+    // The flag has to be this command's own: not inside quotes, and not after a bare `--`.
+    return hit && !CHANGES_NOTHING.test(unquoted(seg.slice(hit.index)).split(/\s--(?=\s|$)/)[0]);
+  });
+}
 
 // A git commit, push, merge or rebase that skips the repo's hooks: --no-verify, `commit -n` (its short form; -n means
 // something else on push, merge and rebase), a core.hooksPath override for that one command, or husky's HUSKY=0.
@@ -139,7 +163,7 @@ function target(refspec) {
   return spec.slice(spec.lastIndexOf(':') + 1).replace(/^refs\/heads\//, '');
 }
 
-// What each `git push` in the command would do. dir is the project folder from the input, or null if unknown.
+// What each `git push` in the live command would do. dir is the project folder from the input, or null if unknown.
 function pushes(cmd, dir) {
   const found = [];
   for (const [, opts, rest] of cmd.matchAll(GIT_PUSH)) {
@@ -183,9 +207,10 @@ safe(() => {
   // Only trust a folder the tool told us about; the hook's own cwd may be the plugin folder.
   const roots = Array.isArray(input.workspace_roots) ? input.workspace_roots.filter((r) => typeof r === 'string') : [];
   const dir = (typeof input.cwd === 'string' && input.cwd) || roots[0] || null;
-  const plain = cmd.replace(GIT_OPTIONS, 'git');
-  const pushList = pushes(cmd, dir);
-  const matches = (rule) => (rule.re ? rule.re.test(plain) : rule.test ? rule.test(plain, cmd) : pushList.some(rule.push));
+  const live = liveText(cmd);
+  const plain = live.replace(GIT_OPTIONS, 'git');
+  const pushList = pushes(live, dir);
+  const matches = (rule) => (rule.re ? rule.re.test(plain) : rule.test ? rule.test(plain, live) : pushList.some(rule.push));
   const hits = RULES.filter((rule) => !disabled(rule.id) && matches(rule)).map((rule) => ({ rule, reason: rule.reason }));
   const kept = !disabled(KEEP_BOTH.id) && touchesKept(cmd, dir);
   if (kept) hits.push({ rule: KEEP_BOTH, reason: `This changes ${kept}, which holds the other tool's memory bank files the user chose to keep as they are (Keep both). Ask the user before you move, rename, delete or rewrite them.` });

@@ -2,14 +2,27 @@
 // What counts as a secret or as personal data. Shared by the edit guard and the memory bank's check,
 // so a file the guard would block can't sit in a committed bank unnoticed.
 
-const SECRET_PATTERNS = [
-  /-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bgh[pousr]_[A-Za-z0-9]{36,}\b/,
-  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
-  /\bsk-[A-Za-z0-9_-]{32,}\b/,
-  /\bAIza[0-9A-Za-z_-]{35}\b/,
+const KEY_HEADER = /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g;
+// Access tokens by issuer: [1] the prefix that names the issuer, [2] the random part.
+const TOKENS = [
+  /\b(AKIA)([0-9A-Z]{16})\b/g,
+  /\b(gh[pousr]_)([A-Za-z0-9]{36,})\b/g,
+  /\b(xox[baprs]-)([A-Za-z0-9-]{10,})\b/g,
+  /\b(sk-)([A-Za-z0-9_-]{32,})\b/g,
+  /\b(AIza)([0-9A-Za-z_-]{35})\b/g,
 ];
+
+// A key header is only a secret with key material after it: a line of base64 within the next few lines, past any
+// quotes, indentation or `+` a source file wraps it in. The line break may be a real one or the \n of a JSON or
+// .env value. A sentence or a scanner test that names the header has no such line.
+function keyFollows(text, from) {
+  const lines = text.slice(from, from + 400).split(/\r?\n|\\r\\n|\\n/);
+  return lines.some((line) => /^[A-Za-z0-9+/=]{24,}/.test(line.replace(/^[\s"'`+,]+/, '')));
+}
+
+// Real tokens are random. One character repeated (ghp_xxxx...) is a filler, and AWS's documented example key
+// ids end in EXAMPLE.
+const isExample = (prefix, body) => /^(.)\1*$/.test(body) || (prefix === 'AKIA' && body.endsWith('EXAMPLE'));
 
 const EMAIL = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b/g;
 // Addresses that are never a person: documentation domains, no-reply senders, git hosts' private aliases.
@@ -26,7 +39,11 @@ function luhn(digits) {
   return sum % 10 === 0;
 }
 
-const hasSecret = (text) => SECRET_PATTERNS.some((re) => re.test(text));
+function hasSecret(text) {
+  for (const m of text.matchAll(KEY_HEADER)) if (keyFollows(text, m.index + m[0].length)) return true;
+  for (const re of TOKENS) for (const m of text.matchAll(re)) if (!isExample(m[1], m[2])) return true;
+  return false;
+}
 
 // Personal data worth a second look: email addresses of people and numbers that pass a card checksum.
 function personalData(text) {
@@ -39,4 +56,4 @@ function personalData(text) {
   return [...new Set(found)];
 }
 
-module.exports = { SECRET_PATTERNS, hasSecret, personalData };
+module.exports = { hasSecret, personalData };

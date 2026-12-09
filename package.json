@@ -1,6 +1,6 @@
 {
   "name": "gandalf",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "Gandalf engineering workflow plugin for Claude Code, Cursor and Codex",
   "license": "MIT",
