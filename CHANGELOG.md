@@ -31,6 +31,9 @@ In each repo with a `memory-bank/standards.md`, run `standards-detect` once. It 
 
 ### Fixed
 
+- Hexagonal rules apply only where ports and adapters lead, or sit in their own modules beside the leading style. An N-tier or MVC app with a `Domain/` folder of entities (nopCommerce, for one) no longer gets them because the ports-and-adapters candidate scored medium.
+- A runner-up style is never rated more confident than the leader; close scores read as medium for both.
+- A JVM, C# or PHP unit's own code is its longest shared package prefix (`org.springframework.samples.petclinic`), not its first two segments, so framework and shared-library imports no longer count as the project's layers. `ApplicationCore` counts as the application layer.
 - `guard-bash`: a long `rm` flag bundle made the root-delete regex backtrack for minutes, so the hook timed out and every shell rule failed open (Cursor and Codex give up after 10 seconds, about 5 KB of command). The check now reads word by word. It also catches `rm -Rf /`, `rm -r -f /`, `rm --recursive`, `~/`, `"$HOME"` and `/*`.
 - `guard-bash`: `no-verify` also blocks `git commit -n`, a `core.hooksPath` override and `HUSKY=0`; `reset-hard` catches `git clean` with `-f` anywhere or `--force`; `gh-remote` catches `gh pr review -a` and merges or approvals sent through `gh api` fields; a push of `@` from main asks like `HEAD`; reading `.env.example` or `.env.template` no longer asks.
 
