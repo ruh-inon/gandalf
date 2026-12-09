@@ -96,7 +96,7 @@ test('claude guard-bash: a push with no target asks only when the current branch
   const at = (command, cwd) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command }, cwd }, { harness: 'claude' });
   const onMain = fakeRepo('main');
   const onFeat = fakeRepo('feat/x');
-  for (const c of ['git push', 'git push -u origin', 'git push origin HEAD']) {
+  for (const c of ['git push', 'git push -u origin', 'git push origin HEAD', 'git push origin @']) {
     assert.strictEqual(decision(at(c, onMain)), 'ask', c);
   }
   assert.strictEqual(decision(at('git push', path.join(onMain, 'src'))), 'ask', 'found from a subfolder');
@@ -142,6 +142,37 @@ test('claude guard-bash: stays fast on long or odd git commands', () => {
     const started = Date.now();
     bash(c);
     assert.ok(Date.now() - started < 3000, `returned promptly for ${c.slice(0, 30)}...`);
+  }
+});
+
+test('claude guard-bash: root deletes are caught in any flag order or spelling, and stay fast', () => {
+  for (const c of ['rm -Rf /', 'rm -rf ~/', 'rm -r -f /', 'rm --recursive --force /', 'rm -rf "$HOME"', 'rm -rf ${HOME}/', 'rm -rf /*', 'sudo /bin/rm -fr ~']) {
+    assert.strictEqual(decision(bash(c)), 'deny', c);
+  }
+  for (const c of ['rm -rf ./build', 'rm -rf /tmp/x', 'rm -rf ~/project/build', 'rm -f /', 'echo "rm -rf /tmp"']) {
+    assert.strictEqual(bash(c), null, c);
+  }
+  // A long flag bundle used to backtrack for minutes, so the hook timed out and every rule failed open.
+  const started = Date.now();
+  assert.strictEqual(decision(bash(`rm -${'r'.repeat(20000)} /x; git push --force origin main`)), 'deny');
+  assert.ok(Date.now() - started < 3000, 'returned promptly');
+});
+
+test('claude guard-bash: every way to skip git hooks is blocked, other -n flags pass', () => {
+  for (const c of ['git commit -n -m x', 'git commit -nm x', 'git commit -m "x" -n', 'git -c core.hooksPath=/dev/null commit -m x', 'HUSKY=0 git commit -m x', 'HUSKY=0 git push']) {
+    assert.strictEqual(decision(bash(c)), 'deny', c);
+  }
+  for (const c of ['git commit -am "add the -n flag"', 'git commit -m "HUSKY=0 note"', 'git push -n origin feat/x', 'git merge -n feat/x', 'git commit --amend --no-edit']) {
+    assert.strictEqual(bash(c), null, c);
+  }
+});
+
+test('claude guard-bash: git clean asks with -f anywhere, gh approvals and merges ask in every spelling', () => {
+  for (const c of ['git clean -fdx', 'git clean -xdf', 'git clean -d -f', 'git clean --force', 'gh pr review 2 -a', 'gh api repos/o/r/pulls/1/reviews -f event=APPROVE', 'gh api repos/o/r/merges -f base=main -f head=x', 'gh api -X POST repos/o/r/merges']) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
+  for (const c of ['git clean -n', 'git clean -dn', 'gh pr review 2 -r -b "fix"', 'gh api repos/o/r/pulls/1/merge', 'gh api repos/o/r/issues/1/comments -f body=hi', 'cat .env.example', 'cat .env.template']) {
+    assert.strictEqual(bash(c), null, c);
   }
 });
 

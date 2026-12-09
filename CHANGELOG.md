@@ -29,6 +29,11 @@ In each repo with a `memory-bank/standards.md`, run `standards-detect` once. It 
 - `setup-project` drafts standards through `standards-detect`; `standards-check` audits against the style and the baseline; `design` and the architect reviewer work within the recorded style.
 - The always-on rules say to follow the code's own architecture, never another.
 
+### Fixed
+
+- `guard-bash`: a long `rm` flag bundle made the root-delete regex backtrack for minutes, so the hook timed out and every shell rule failed open (Cursor and Codex give up after 10 seconds, about 5 KB of command). The check now reads word by word. It also catches `rm -Rf /`, `rm -r -f /`, `rm --recursive`, `~/`, `"$HOME"` and `/*`.
+- `guard-bash`: `no-verify` also blocks `git commit -n`, a `core.hooksPath` override and `HUSKY=0`; `reset-hard` catches `git clean` with `-f` anywhere or `--force`; `gh-remote` catches `gh pr review -a` and merges or approvals sent through `gh api` fields; a push of `@` from main asks like `HEAD`; reading `.env.example` or `.env.template` no longer asks.
+
 ## [0.5.0] - 2026-12-06
 
 A team can now commit the memory bank and merge PRs without conflicts: one file per item, no shared counters, a generated index, and a now file per person ([ADR 0005](docs/adr/0005-memory-bank-one-file-per-item.md)). Also fixes four adopt-flow bugs a field test on a Java repo found.

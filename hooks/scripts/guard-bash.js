@@ -21,17 +21,63 @@ const PROTECTED = /^(main|master)$/;
 // Where a tool can't ask (Codex), every "ask" here falls back to deny with a reason.
 const RULES = [
   { id: 'force-push', decision: 'deny', push: (p) => p.force, reason: 'Force-push is blocked, and a + refspec counts. Use --force-with-lease on your own branch, and only when asked.' },
-  { id: 'no-verify', decision: 'deny', re: /\bgit\s+(commit|push|merge|rebase)\b[^|;&]*\s--no-verify\b/, reason: 'Skipping git hooks (--no-verify) is blocked. Fix what the hook reports.' },
-  { id: 'reset-hard', decision: 'ask', re: /\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)/, reason: 'This discards uncommitted work. Confirm first.' },
+  { id: 'no-verify', decision: 'deny', test: skipsHooks, reason: 'Skipping git hooks (--no-verify, commit -n, core.hooksPath, HUSKY=0) is blocked. Fix what the hook reports.' },
+  { id: 'reset-hard', decision: 'ask', re: /\bgit\s+(reset\s+--hard|clean\b[^|;&\n]*\s(-[a-zA-Z]*f[a-zA-Z]*|--force)(?=\s|$))/, reason: 'This discards uncommitted work. Confirm first.' },
   { id: 'push-main', decision: 'ask', push: (p) => p.main, reason: 'Pushing directly to main/master. Confirm this is intended.' },
   { id: 'push-mirror', decision: 'ask', push: (p) => p.mirror, reason: 'git push --mirror makes the remote match this repo exactly, and can overwrite or delete every branch and tag there. Confirm first.' },
   { id: 'push-delete', decision: 'ask', push: (p) => p.deletes, reason: 'This push deletes branches or tags on the remote. Confirm the names first.' },
-  { id: 'rm-rf-root', decision: 'deny', re: /\brm\s+-[a-z]*r[a-z]*f?[a-z]*\s+(\/|~|\$HOME)(\s|$)/, reason: 'Recursive delete of a root or home path is blocked.' },
+  { id: 'rm-rf-root', decision: 'deny', test: deletesRoot, reason: 'Recursive delete of a root or home path is blocked.' },
   { id: 'sql-destructive', decision: 'ask', re: /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i, reason: 'Destructive SQL. Confirm the target and that a backup exists.' },
   { id: 'infra-apply', decision: 'ask', re: /\b(terraform|tofu)\s+(apply|destroy)\b|\bkubectl\s+(delete|apply)\b|\bhelm\s+(uninstall|upgrade)\b/, reason: 'Infrastructure change. Confirm environment and plan first.' },
-  { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
-  { id: 'gh-remote', decision: 'ask', re: /\bgh\s+(pr\s+merge|pr\s+review\b[^|;&\n]*\s--approve|repo\s+(delete|edit|rename|archive)|release\s+delete|api\b[^|;&\n]*\s(-X|--method)[\s=]*['"]?(DELETE|PUT|PATCH)\b|api\s+graphql\b[^|;&\n]*\bmutation\b)/i, reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
+  { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.(?!(?:example|sample|template)(?:\s|$))[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
+  { id: 'gh-remote', decision: 'ask', test: (plain) => GH_REMOTE.test(plain) || ghApiWrite(plain), reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
 ];
+
+const GH_REMOTE = /\bgh\s+(pr\s+merge|pr\s+review\b[^|;&\n]*\s(--approve|-a)\b|repo\s+(delete|edit|rename|archive)|release\s+delete|api\b[^|;&\n]*\s(-X|--method)[\s=]*['"]?(DELETE|PUT|PATCH)\b|api\s+graphql\b[^|;&\n]*\bmutation\b)/i;
+
+// `gh api` sends a POST when it has fields, with no -X: a merge (/merges, /pulls/N/merge) or an approving review.
+function ghApiWrite(plain) {
+  return plain.split(/[|;&\n]+/).some((seg) => {
+    if (!/\bgh\s+api\b/.test(seg)) return false;
+    if (/\bevent=APPROVE\b/.test(seg)) return true;
+    const writes = /\s(-[fF]|--field|--raw-field|--input)(\s|=)/.test(seg) || /\s(-X|--method)[\s=]*['"]?(POST|PUT)\b/i.test(seg);
+    return writes && /\/(merges|pulls\/\d+\/merge)\b/.test(seg);
+  });
+}
+
+// Quoted text (a commit message, a heredoc line) is never a flag.
+const unquoted = (cmd) => cmd.replace(/"[^"]*"|'[^']*'/g, '""');
+
+// A git commit, push, merge or rebase that skips the repo's hooks: --no-verify, `commit -n` (its short form; -n means
+// something else on push, merge and rebase), a core.hooksPath override for that one command, or husky's HUSKY=0.
+function skipsHooks(plain, raw) {
+  const cmd = unquoted(plain);
+  if (/\bgit\s+(commit|push|merge|rebase)\b[^|;&\n]*\s--no-verify\b/.test(cmd)) return true;
+  if (/\bgit\s+commit\b[^|;&\n]*\s-[^\s\-mFcCtS]*n/.test(cmd)) return true;
+  const bare = unquoted(raw);
+  const hooked = /\bgit\b[^|;&\n]*\s(commit|push|merge|rebase)\b/.test(bare);
+  return hooked && (/\bcore\.hooksPath\s*=/i.test(raw) || /(^|[\s;&|])HUSKY=0\b/.test(bare));
+}
+
+// rm with a recursive flag (-r, -R, --recursive, in any bundle or order) and a target that is /, ~ or $HOME, quoted
+// or not, with a trailing slash or /*. Word by word, so a long command can't make it backtrack.
+const ROOT_TARGET = /^(\/|~|\$HOME|\$\{HOME\})\/?\*?$/;
+function deletesRoot(plain) {
+  for (const seg of plain.split(/[|;&\n()`]+/)) {
+    const words = seg.trim().split(/\s+/);
+    const at = words.findIndex((w) => /^(\S*\/)?rm$/.test(w));
+    if (at < 0) continue;
+    let recursive = false;
+    let root = false;
+    for (const word of words.slice(at + 1)) {
+      const w = word.replace(/["']/g, '');
+      if (w === '--recursive' || (/^-[a-zA-Z]+$/.test(w) && /[rR]/.test(w))) recursive = true;
+      else if (ROOT_TARGET.test(w)) root = true;
+    }
+    if (recursive && root) return true;
+  }
+  return false;
+}
 
 // Shell steps that move, rename, delete or rewrite files in place.
 const MUTATES = /\b(?:git\s+(?:mv|rm)|mv|rm|rmdir|rename|unlink|truncate)\s|\bsed\s+(?:[^|;&]*\s)?-[a-zA-Z]*i|\bsed\s+[^|;&]*--in-place|\bperl\s+-[a-zA-Z]*i|--remove-source-files|\bfind\b[^|;&]*\s-(?:delete|exec\s+(?:git\s+)?(?:mv|rm))\b/;
@@ -116,7 +162,7 @@ function pushes(cmd, dir) {
     const short = flags.filter((f) => /^-[a-zA-Z]+$/.test(f)).join('');
     const has = (...names) => flags.some((f) => names.includes(f));
     // No refspec (or just HEAD) pushes the current branch, unless a flag picks what to push.
-    const implicit = refspecs.every((r) => /^\+?HEAD$/.test(r)) && !has('--tags', '--all', '--branches', '--mirror');
+    const implicit = refspecs.every((r) => /^\+?(HEAD|@)$/.test(r)) && !has('--tags', '--all', '--branches', '--mirror');
     const chdir = opts.match(/-C\s+((?:[^\s"']|"[^"]*"|'[^']*')+)/);
     const repo = dir && !/--git-dir|--work-tree/.test(opts) ? path.resolve(dir, chdir ? chdir[1].replace(/["']/g, '') : '.') : null;
     found.push({
@@ -139,7 +185,8 @@ safe(() => {
   const dir = (typeof input.cwd === 'string' && input.cwd) || roots[0] || null;
   const plain = cmd.replace(GIT_OPTIONS, 'git');
   const pushList = pushes(cmd, dir);
-  const hits = RULES.filter((rule) => !disabled(rule.id) && (rule.re ? rule.re.test(plain) : pushList.some(rule.push))).map((rule) => ({ rule, reason: rule.reason }));
+  const matches = (rule) => (rule.re ? rule.re.test(plain) : rule.test ? rule.test(plain, cmd) : pushList.some(rule.push));
+  const hits = RULES.filter((rule) => !disabled(rule.id) && matches(rule)).map((rule) => ({ rule, reason: rule.reason }));
   const kept = !disabled(KEEP_BOTH.id) && touchesKept(cmd, dir);
   if (kept) hits.push({ rule: KEEP_BOTH, reason: `This changes ${kept}, which holds the other tool's memory bank files the user chose to keep as they are (Keep both). Ask the user before you move, rename, delete or rewrite them.` });
   verdict(h, 'shell', hits);
