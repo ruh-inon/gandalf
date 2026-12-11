@@ -6,6 +6,42 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-06
+
+A team can now commit the memory bank and merge PRs without conflicts: one file per item, no shared counters, a generated index, and a now file per person ([ADR 0005](docs/adr/0005-memory-bank-one-file-per-item.md)). Also fixes four adopt-flow bugs a field test on a Java repo found.
+
+**Breaking:** the shared tables (`decisions.md`, `todo.md`, `patches.md`, `done.md`), `now.md` and the `next` command are gone. A bank on the tables takes no writes until the user upgrades it (see below). Old IDs stay in each item as `legacy_id`.
+
+### Per-repo refresh
+
+In each repo with a Gandalf memory bank, say "upgrade the memory bank". A short card asks first; on a yes, every row becomes its own file, the old tables stay unchanged in `memory-bank/archive/tables-before-<date>/`, `now.md` becomes your `now/<you>.md` and its Focus section starts `focus.md`. Then run `setup-project` again (or edit by hand) so the Gandalf block in `AGENTS.md` points at `focus.md` and `now/` instead of `now.md`, and drops the `tickets/` link. Commit the `.gitignore` and `.gitattributes` lines `init` adds.
+
+### Added
+
+- One file per item: `decisions/`, `todo/` and `patches/` hold one small file each, named `YYYY-MM-DD-<slug>.md`, with `title`, `status`, `opened`, `closed` and `owner` on top. `memory-bank.js new decision|todo|patch "<title>"` makes one. The file name is the ID, so two branches never hand out the same one.
+- Per-person now files (`now/<you>.md`, named from `GANDALF_USER` or git's `user.name`, never an email) and a short team `focus.md` the lead keeps. `memory-bank.js now` prints yours.
+- `memory-bank.js index` writes `index.md` from the items. It's generated, never committed, and never overwrites a file it didn't write.
+- `memory-bank.js upgrade`: a short card, then `upgrade split` moves a bank off the old tables. The tables are kept byte for byte (`git mv` when tracked) and links in the bank are fixed.
+- Guardrails for a committed bank: `init` ignores `memory-bank/local/` (personal scratch) and `memory-bank/index.md`, and marks `memory-bank/now/*.md merge=union` so one person's now file edited on two branches still merges. It says what it added. `check` fails when they're missing.
+- `check` fails on anything in the bank that looks like a secret, and warns on email addresses and card numbers. The patterns live in `hooks/scripts/secrets.js`, shared with `guard-edit`.
+- `memory-bank-keep-both` hook rule (asks; denies where the tool can't ask): after the user picks Keep both, editing the other tool's files, removing links to them, or a shell command that moves, renames, deletes or rewrites them needs a fresh yes. It enforces a yes the user already had to give, so it skips the warn-first period (CLAUDE.md rule 5).
+- `memory-bank-rewrite` hook rule (warning): an edit that rewrites most of an existing bank file, or touches the generated index.
+- The session hook injects the team focus, your own now file and the items in flight, instead of `now.md`.
+
+### Changed
+
+- `archive` moves finished items into `archive/YYYY-MM/` (with the docs only they used) and keeps git history with `git mv`.
+- `tickets` writes each ticket as a to-do item; `scope`, `design`, `adr` and `qa-fix` add items instead of table rows.
+- The adopt card weighs every sign the other tool's files are still in use: a tool's setup file, tracked files that link to them, guideline or decision files inside the bank, a change in the last 30 days, and whether git can undo a switch. Any of them makes Keep both the recommendation.
+- Keep both records every entry of the other tool's bank in its decision (`kept:`), so Gandalf knows what isn't its own beyond Cline's file names.
+
+### Fixed
+
+- The ignore check failed when `memory-bank` is a symlink (git refuses `memory-bank/` "beyond a symbolic link"), so an ignored bank looked untracked and the card asked a git question that made no sense. A symlinked bank now counts as living outside the repo: no git question, no `.gitignore` line, no `git mv`.
+- Switch was recommended for a bank outside git or behind a symlink, where git can't undo it. It never is now; when Keep both can't work either, the card recommends Not now.
+- "Nothing uses these files" only looked at tool setup files, so a bank full of guidelines, recently edited and linked from the code still got Switch.
+- After Keep both, an agent could still move the other tool's folders and rewrite links to them. The new hook rule stops that without a fresh yes.
+
 ## [0.4.0] - 2026-12-02
 
 Bring Gandalf into a project that already keeps a memory bank from another tool, without losing a line and only on the user's pick ([ADR 0004](docs/adr/0004-adopt-another-tools-memory-bank.md)).

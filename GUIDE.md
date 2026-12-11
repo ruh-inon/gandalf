@@ -72,26 +72,26 @@ Not every task needs every step. Match the process to the risk.
 
 Two steps are never skipped: review, and running the real checks before saying "done".
 
-Whatever the size, the work gets a row in the memory bank. Features, change requests and tweaks go in `todo.md`. Hotfixes, bugs and follow-ups go in `patches.md`.
+Whatever the size, the work gets its own small file in the memory bank. Features, change requests and tweaks go in `todo/`. Hotfixes, bugs and follow-ups go in `patches/`.
 
 ### A feature, start to finish
 
 1. **Shape.** Tell it the idea. `grill` asks numbered questions, each with a suggested answer. Reply "yes" to accept, or give your own answer. It looks facts up in the code itself, and tells you when what you said doesn't match the code.
-2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do row for it.
+2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do for it.
 3. **Design** (big changes only). `design` compares two or three options and recommends one. `adr` records the decision when it's hard to reverse, surprising, and a real trade-off.
-4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes tickets in `memory-bank/tickets/` instead, one to-do row each.
+4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes each ticket as its own to-do in `memory-bank/todo/` instead.
 5. **Build.** The agent works task by task, test first. Once the design is settled, `delegate` hands the mechanical edits to a cheaper model and checks the result.
 6. **Review.** `code-review` checks standards, spec gaps, security and tests in parallel, and runs the floor guard. It reads the standards from the base branch, so a change can't loosen the rules it's judged by, and merges findings the reviewers share. You get a verdict (ready, fix first, or rework) and each finding comes with file:line and a fix.
 7. **QA.** `qa-test-plan` turns the spec into test cases for QA. When a bug comes back, `qa-fix` reproduces it, writes a failing test, fixes it and writes the retest note.
 8. **Ship.** `deploy-check` gives a go or no-go with evidence: CI, migrations, config, flags, rollout and rollback. It wants a review of the exact commit you deploy. Then finish the branch and open the PR.
 9. **Tell people.** `update` writes a status update for one reader. Say who: `update pm`, or `exec`, `po`, `qa`, `devops`, `ux`, `eng`.
-10. **Remember.** Along the way, `memory` keeps the bank current: each decision, to-do and fix gets a row, and `now.md` says what's in flight.
+10. **Remember.** Along the way, `memory` keeps the bank current: each decision, to-do and fix gets its own file, and your now file says what you have in flight.
 
 ### Other handy skills
 
 - `gap-check`: "Did we build everything the spec asked for?"
 - `standards-check`: health check of a whole module against `memory-bank/standards.md`.
-- `memory`: "update memory". Brings the bank's tables and `now.md` up to date and archives finished work. Gandalf also runs it at checkpoints.
+- `memory`: "update memory". Brings your now file and the bank's items up to date and archives finished work. Gandalf also runs it at checkpoints.
 - `security-review`: threat-model a design, or audit code.
 - `java-spring-hexagonal-review`: "review this Spring PR". Gandalf's Java stack pack. The core works for any language; a stack pack adds what good looks like in one stack, and your repo's `memory-bank/standards.md` still wins. This one is a backend lead's pass over Java and Spring Boot code: hexagonal boundaries, data integrity, JPA queries, transactions, threading and virtual threads, migrations and API compatibility. It reads your standards first, checks one file further before it flags anything, and tags each finding Certain, Likely or Possible. `code-review` adds the same reviewer by itself when a diff touches Java.
 - `code-review` on a teammate's PR: coaching mode, with teachable notes. It drafts comments and never posts them unless you ask.
@@ -150,7 +150,7 @@ For each finding, fix it or write in the PR why it's needed. Making the bar stri
 
 **Turning a guard off**
 
-Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`.
+Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`.
 
 ## 5. What it leaves to you
 
@@ -166,31 +166,37 @@ Gandalf's rules tell the agent to leave these to you, or ask first. The guards b
 
 ## 6. Your project's memory bank
 
-`memory-bank/` is the project's memory. Every skill reads and writes there, so the next person (or agent) picks up where you left off. It's made for both people and AI: short tables, one row per item, each linking the full doc.
+`memory-bank/` is the project's memory. Every skill reads and writes there, so the next person (or agent) picks up where you left off. It's made for a team: one small file per item, so ten people can add work on ten branches and merge without conflicts.
 
 ```
 memory-bank/
-  now.md          one screen: in flight, blocked, next. Read first.
+  focus.md        what the whole team is on (the lead keeps it)
+  now/<you>.md    your in flight, blocked and next. Only you edit it.
+  decisions/      one file per decision; big ones link an ADR
+  todo/           one file per feature, change request or tweak
+  patches/        one file per hotfix, bug, follow-up or debt
   standards.md    your coding standards; reviews check against this
-  decisions.md    every decision (D-001...); big ones link an ADR
-  todo.md         features, change requests, tweaks (T-001...)
-  patches.md      hotfixes, bugs, follow-ups, debt (P-001...)
-  done.md         finished in the last 14 days
-  specs/ design/ adr/ plans/ tickets/ qa/   docs for open work
+  specs/ design/ adr/ plans/ qa/   docs for open work
   runbooks/       deploy, rollback, operations
-  archive/        finished rows by month, with their docs
+  archive/        finished items by month, with their docs
+  index.md        every open item, generated (not in git)
+  local/          your scratch notes (not in git)
 ```
+
+Each item is a short file like `todo/2026-12-02-retry-failed-payments.md`: a title, a status, dates and an owner on top, then why and links. The file name is its ID, so nobody hands out numbers and two branches never pick the same one.
 
 How it works:
 
 - **It asks first.** Gandalf never creates the bank, adopts one another tool made, moves `docs/` into it or adds it to `.gitignore` without your yes.
-- **Already have one from another tool?** Gandalf spots it and shows you one short card. **Switch** moves your files to `archive/before-gandalf-<date>/`, unchanged, and Gandalf builds its own from them. **Keep both** leaves your files alone and adds Gandalf's next to them. **Not now** changes nothing. It recommends one and says why in a line. Nothing is ever deleted.
-- **Committed or local, your call.** Commit it and the team shares one memory, reviewed in PRs like code. Keep it out of git and it lives only on your machine. Either way the choice is written down as `D-001`.
-- **Only current work at the top.** Mark a row `done` or `dropped` and the archive step moves it to `done.md`, then to `archive/` after 14 days, with the docs that only it used. Links are fixed as files move.
+- **Already have one from another tool?** Gandalf spots it and shows you one short card. **Switch** moves your files to `archive/before-gandalf-<date>/`, unchanged, and Gandalf builds its own from them. **Keep both** leaves your files alone and adds Gandalf's next to them; after that, Gandalf asks before it edits, moves or renames any of them (`memory-bank-keep-both`). **Not now** changes nothing. It recommends one and says why in a line: it recommends Keep both while anything still uses your files, and never recommends a switch git can't undo. Nothing is ever deleted.
+- **Commit it, as a team.** The team shares one memory, reviewed in PRs like code. Gandalf keeps `local/` and the generated `index.md` out of git and lets one person's now file merge from two branches. Keeping it out of git is still your call; either way the choice is written down as a decision. A bank several repos share belongs in its own private git repo.
+- **Merges stay boring.** Two people adding items never touch the same file. Changing an item means editing the one line that changed, and Gandalf warns an agent that rewrites a whole file (`memory-bank-rewrite`).
+- **On the old tables?** A bank from Gandalf 0.4 or earlier keeps `todo.md` and `decisions.md` tables. Gandalf shows you one short card and, on your yes, splits every row into its own file. The old tables stay unchanged in `archive/`.
+- **Only current work at the top.** Mark an item `done` or `dropped` and the archive step moves it to `archive/` after 14 days, with the docs that only it used. Links are fixed as files move.
 - **Kept current at checkpoints:** a decision, work started, merged or dropped, end of a session. Say "update memory" any time.
-- **Every session starts from it.** Claude Code and Codex load `now.md` when a session starts. In Cursor the rule tells the agent to read it first.
+- **Every session starts from it.** Claude Code and Codex load the team focus, your now file and what's in flight when a session starts. In Cursor the rule tells the agent to read them first.
 
-Never put secrets or personal data in it.
+Never put secrets or personal data in it. The memory check fails on anything that looks like a secret.
 
 ## 7. When something feels off
 
@@ -198,7 +204,8 @@ Never put secrets or personal data in it.
 |---|---|
 | A skill doesn't start by itself | Call it by name. |
 | The agent doesn't know Gandalf's rules | Start a new session. In Cursor, check that the `gandalf` rule shows under Settings, Rules. |
-| The agent doesn't know what's in flight | Check `memory-bank/now.md`, then say "update memory". |
+| The agent doesn't know what's in flight | Check `memory-bank/focus.md` and your file in `memory-bank/now/`, then say "update memory". |
+| Gandalf says the memory bank uses the old tables | Say "upgrade the memory bank" and pick from the card. |
 | Gandalf says another tool made the memory bank | Say "adopt the memory bank" and pick from the card. Until then it reads the bank but adds nothing. |
 | Codex ignores the guards | Run `/hooks` and trust Gandalf's hooks. Needed again after each update. |
 | A guard blocked something you need | Run it yourself, or turn that one rule off for the session. |

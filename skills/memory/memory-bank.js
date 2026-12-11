@@ -1,65 +1,81 @@
 #!/usr/bin/env node
 'use strict';
-// memory-bank: keeps a project's memory-bank/ folder in shape.
-// Usage: node memory-bank.js <command> [--dir <repo>] [--git commit|ignore] [--untrack] [--other-docs] [--days 14] [--today YYYY-MM-DD]
-//   init     create memory-bank/ (never overwrites a file). Needs --git once the user has said yes to the bank
-//            and chosen: commit it with the code, or ignore it (adds /memory-bank/ to .gitignore).
-//   adopt    for a memory-bank/ another tool made (Cline style: activeContext.md, progress.md, ...). Alone, it
-//            changes nothing: it prints a short card for the user with its recommendation. Then, with the
-//            user's pick: `adopt switch` moves the other tool's files, unchanged, to archive/before-gandalf-<date>/
-//            and lays out Gandalf's files; `adopt keep-both` adds Gandalf's files and leaves theirs alone.
-//   next X   print the next free ID for D (decision), T (todo) or P (patch)
-//   archive  move done rows from todo/patches to done, and old done rows, superseded decisions and the
-//            docs they link to into archive/; links inside the bank are rewritten
-//   check    validate the tables (columns, IDs, statuses, links)
-//   migrate  move an older Gandalf docs/ layout into memory-bank/ (git mv when committed). Same --git rule as
-//            init. With --git ignore, tracked docs would leave the repo, so it also needs --untrack. A docs/
-//            Gandalf didn't make stays put unless the user asks to move it too (--other-docs).
-// Nothing is created, moved or ignored without --git: the user decides, never this script.
+// memory-bank: keeps a project's memory-bank/ folder in shape, so a whole team can commit it and merge PRs without
+// conflicts (ADR 0005): one file per item, no shared counters, a generated index, one now file per person.
+// Usage: node memory-bank.js <command> [args] [--dir <repo>] [--git commit|ignore] [--today YYYY-MM-DD] [--user <name>]
+//   init        create memory-bank/ (never overwrites a file). Needs --git once the user has said yes to the bank and
+//               chosen: commit it with the code, or keep it out of git (adds /memory-bank/ to .gitignore).
+//   new <kind> <title>   add one item: kind is decision, todo or patch. Prints the new file's path.
+//               [--status s] [--owner name] [--why "text"] [--link specs/x.md] (--link can repeat)
+//   now         print your own now file (now/<you>.md), creating it when missing
+//   index       rebuild memory-bank/index.md from the item files. Generated, and never committed.
+//   archive     move finished items, and the docs only they link to, into archive/YYYY-MM/; links are fixed [--days 14]
+//   check       validate items, now files, links and git setup; fail on secrets, warn on personal data
+//   adopt       for a memory-bank/ another tool made (Cline style: activeContext.md, progress.md, ...). Alone, it
+//               changes nothing: it prints a short card for the user with its recommendation. Then, with the user's
+//               pick: `adopt switch` moves the other tool's files, unchanged, to archive/before-gandalf-<date>/ and
+//               lays out Gandalf's; `adopt keep-both` adds Gandalf's files and records theirs as off limits.
+//   migrate     move an older Gandalf docs/ layout into memory-bank/ (git mv when committed). Same --git rule as init.
+//               With --git ignore, tracked docs would leave the repo, so it also needs --untrack. A docs/ Gandalf
+//               didn't make stays put unless the user asks to move it too (--other-docs).
+//   upgrade     for a bank on Gandalf's old shared tables: alone, prints a card; `upgrade split` turns each row into
+//               an item file (memory-bank-upgrade.js next to this file).
+// Nothing is created, moved or ignored without the user's choice: the user decides, never this script.
 // Exit 0 = ok, 1 = problems found, 2 = couldn't run or needs the user. Self-contained: Node 18+, no dependencies.
 
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const BANK = 'memory-bank';
-const COLUMNS = ['ID', 'Item', 'Why', 'Status', 'Opened', 'Closed', 'Link'];
-const TABLES = {
-  decisions: { prefix: 'D', title: 'Decisions', statuses: ['proposed', 'accepted', 'superseded'], intro: 'Every decision, big or small. A decision that is hard to reverse, surprising and a real trade-off also gets an ADR in adr/, linked here.' },
-  todo: { prefix: 'T', title: 'To do', statuses: ['open', 'doing', 'blocked', 'done', 'dropped'], intro: 'Next work: features, change requests, tweaks. Bigger items link a spec, plan or ticket.' },
-  patches: { prefix: 'P', title: 'Patches', statuses: ['open', 'doing', 'blocked', 'done', 'dropped'], intro: 'Fixes to apply: hotfixes, bugs, follow-ups and debt.' },
-  done: { prefix: '', title: 'Done', statuses: ['done', 'dropped'], intro: 'Finished work. Rows move to archive/ after the retention window.' },
+// Item kinds. `closed` statuses end an item; `start` is what `new` writes.
+const KINDS = {
+  decision: { dir: 'decisions', statuses: ['proposed', 'accepted', 'superseded'], closed: ['superseded'], start: 'accepted', label: 'Decisions' },
+  todo: { dir: 'todo', statuses: ['open', 'doing', 'blocked', 'done', 'dropped'], closed: ['done', 'dropped'], start: 'open', label: 'To do' },
+  patch: { dir: 'patches', statuses: ['open', 'doing', 'blocked', 'done', 'dropped'], closed: ['done', 'dropped'], start: 'open', label: 'Patches' },
 };
-const OPEN_FOLDERS = ['specs', 'design', 'adr', 'plans', 'tickets', 'qa'];
-const FOLDERS = [...OPEN_FOLDERS, 'runbooks', 'archive'];
-const LEGACY = [...OPEN_FOLDERS, 'runbooks'];
-const ID = /^([DTP])-(\d+)$/;
+const ITEM_DIRS = Object.values(KINDS).map((k) => k.dir);
+const DOC_FOLDERS = ['specs', 'design', 'adr', 'plans', 'qa'];
+const ARCHIVE_DOCS = [...DOC_FOLDERS, 'tickets']; // tickets/: written before 0.5, still archived with its item
+const LEGACY = [...DOC_FOLDERS, 'tickets', 'runbooks']; // an older Gandalf docs/ layout, for migrate
+const ITEM_NAME = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const HEADER = `| ${COLUMNS.join(' | ')} |`;
-const SEPARATOR = `|${COLUMNS.map(() => '---').join('|')}|`;
-const HEADER_LINE = new RegExp(`^\\|?\\s*${COLUMNS.join('\\s*\\|\\s*')}\\s*\\|?\\s*$`, 'm');
+const NOW_LINES = 40;
+const FOCUS_LINES = 20;
+const RECENT_DAYS = 30;
+const INDEX_MARKER = '<!-- Generated by the memory skill (memory-bank.js index). Edits here are overwritten: change the item files instead. -->';
+const TEAM_IGNORES = [`/${BANK}/local/`, `/${BANK}/index.md`];
+const UNION = `${BANK}/now/*.md merge=union`;
 
-// Top-level names that belong to Gandalf's layout. Anything else in a bank is someone else's.
-const LAYOUT = new Set(['README.md', 'now.md', 'standards.md', ...Object.keys(TABLES).map((n) => `${n}.md`), ...FOLDERS]);
+// Gandalf's old layout (ADR 0002): shared tables and one now.md. Only `upgrade` reads them now.
+const TABLE_FILES = ['decisions.md', 'todo.md', 'patches.md', 'done.md'];
+const TABLE_HEADER = /^\|?\s*ID\s*\|\s*Item\s*\|\s*Why\s*\|\s*Status\s*\|\s*Opened\s*\|\s*Closed\s*\|\s*Link\s*\|?\s*$/m;
+
+// Top-level names in Gandalf's layout, today's and the old one's. Anything else in a bank is someone else's.
+const LAYOUT_NOW = new Set(['README.md', 'focus.md', 'now', 'standards.md', 'index.md', 'local', 'runbooks', 'archive', ...ITEM_DIRS, ...DOC_FOLDERS]);
+const LAYOUT_OLD = new Set(['now.md', 'tickets', ...TABLE_FILES]);
+const LAYOUT = new Set([...LAYOUT_NOW, ...LAYOUT_OLD]);
 const NOISE = new Set(['.gitkeep', '.DS_Store', 'Thumbs.db']);
+
 // The Cline-style memory bank (Cline, Roo Code, Cursor memory-bank setups): its files, and where their content
 // goes when the user switches to Gandalf.
 const TO_STANDARDS = '`standards.md`, marking guesses `(inferred - confirm)`';
-const TO_TABLES = '`todo.md` rows for open work, `done.md` rows for finished work';
+const TO_ITEMS = 'to-do and patch items (`new todo`, `new patch`); finished work as items with status done';
 const TO_AGENTS = 'a short "What this project is" paragraph in `AGENTS.md` that links the archived file';
 const OTHER_TOOL = new Map([
-  ['activeContext.md', '`now.md`: Focus, In flight, Next'],
-  ['progress.md', TO_TABLES],
-  ['tasks.md', TO_TABLES],
-  ['decisionLog.md', '`decisions.md` rows (an ADR in `adr/` only for a big one)'],
+  ['activeContext.md', 'your now file (`now` prints it); what the whole team is on goes in `focus.md`'],
+  ['progress.md', TO_ITEMS],
+  ['tasks.md', TO_ITEMS],
+  ['decisionLog.md', 'decision items (`new decision`); an ADR in `adr/` only for a big one'],
   ['systemPatterns.md', TO_STANDARDS],
   ['techContext.md', TO_STANDARDS],
   ['style-guide.md', TO_STANDARDS],
   ['projectbrief.md', TO_AGENTS],
   ['productContext.md', TO_AGENTS],
-  ['creative', 'link a doc from the decision or to-do row it supports, or leave it in the archive'],
-  ['reflection', 'leave in the archive; link one from a row only if it still matters'],
+  ['creative', 'link a doc from the decision or to-do item it supports, or leave it in the archive'],
+  ['reflection', 'leave in the archive; link one from an item only if it still matters'],
 ]);
 // Repo files that can tell a tool to use a memory bank. null tool = the project's own agent file.
 const SETUPS = [
@@ -67,89 +83,37 @@ const SETUPS = [
   ['.cursorrules', 'Cursor'], ['.cursor/rules', 'Cursor'], ['.windsurfrules', 'Windsurf'], ['.windsurf/rules', 'Windsurf'],
   ['.github/copilot-instructions.md', 'GitHub Copilot'], ['AGENTS.md', null], ['CLAUDE.md', null], ['GEMINI.md', null],
 ];
+// Names inside another tool's bank that people or agents follow: guidelines, rules, ADRs, runbooks.
+const GUIDES = /guide|rules?\b|standard|convention|polic(y|ies)|\badrs?\b|decision|architecture|playbook|runbook/i;
 const ARCHIVED = 'before-gandalf';
-const RECENT_DAYS = 30;
 
-// ---------- tables ----------
+// ---------- small helpers ----------
 
-const splitRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-const joinRow = (cells) => `| ${cells.map((c) => c || '').join(' | ')} |`.replace(/ {2}\|/g, ' |');
-
-// A table file: text before the table, the rows, text after. Rows are { ID, Item, ... }.
-function parseTable(text, file) {
-  const lines = text.split('\n');
-  const start = lines.findIndex((l) => splitRow(l).join('|') === COLUMNS.join('|'));
-  if (start < 0 || !/^\|?\s*-{3,}/.test((lines[start + 1] || '').trim())) throw new Error(`${file}: no table with columns ${COLUMNS.join(' | ')}`);
-  let end = start + 2;
-  while (end < lines.length && lines[end].trim().startsWith('|')) end++;
-  const rows = lines.slice(start + 2, end).map((l, i) => {
-    const cells = splitRow(l);
-    if (cells.length !== COLUMNS.length) throw new Error(`${file}:${start + 3 + i}: expected ${COLUMNS.length} columns, found ${cells.length}`);
-    return Object.fromEntries(COLUMNS.map((c, j) => [c, cells[j]]));
-  });
-  return { before: lines.slice(0, start), rows, after: lines.slice(end) };
-}
-
-function renderTable(t) {
-  return [...t.before, HEADER, SEPARATOR, ...t.rows.map((r) => joinRow(COLUMNS.map((c) => r[c]))), ...t.after].join('\n');
-}
-
-function emptyTable(title, intro) {
-  return `# ${title}\n\n${intro}\n\n<!-- Fixed columns, one row per line. Dates are YYYY-MM-DD. Links are relative to this file. -->\n\n${HEADER}\n${SEPARATOR}\n`;
-}
-
-// ---------- links ----------
-
-const LINK = /\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
 const toPosix = (p) => p.split(path.sep).join('/');
-
-// Rewrite relative links in `text` for content that moves from oldDir to newDir, and for targets in `moves`
-// (absolute old path -> absolute new path).
-function rewriteLinks(text, oldDir, newDir, moves) {
-  return text.replace(LINK, (whole, target, title) => {
-    if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return whole;
-    const [p, anchor] = target.split('#');
-    const oldAbs = path.resolve(oldDir, decodeURI(p));
-    const newAbs = moves.get(oldAbs) || oldAbs;
-    if (oldDir === newDir && newAbs === oldAbs) return whole;
-    const rel = toPosix(path.relative(newDir, newAbs)) || '.';
-    return `](${encodeURI(rel)}${anchor !== undefined ? `#${anchor}` : ''}${title})`;
-  });
-}
-
-function linkedPaths(row, bankDir) {
-  const out = [];
-  for (const m of `${row.Item} ${row.Why} ${row.Link}`.matchAll(LINK)) {
-    const target = m[1];
-    if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) continue;
-    out.push(path.resolve(bankDir, decodeURI(target.split('#')[0])));
-  }
-  return out;
-}
-
-function files(dir) {
-  const out = [];
-  if (!fs.existsSync(dir)) return out;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...files(full));
-    else if (e.isFile()) out.push(full);
-  }
-  return out;
-}
-const mdFiles = (dir) => files(dir).filter((f) => f.endsWith('.md'));
-
-// ---------- what's here (read-only, no git) ----------
-
 const isDir = (p) => {
   try {
-    return fs.lstatSync(p).isDirectory();
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+const isFile = (p) => {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
+const present = (p) => {
+  try {
+    fs.lstatSync(p);
+    return true;
   } catch {
     return false;
   }
 };
 
-// The start of a regular file, '' for anything else. Enough to spot a table header or a mention.
+// The start of a regular file, '' for anything else. Enough to spot a header, a marker or a mention.
 function readHead(file, limit = 65536) {
   try {
     const stat = fs.statSync(file);
@@ -167,18 +131,191 @@ function readHead(file, limit = 65536) {
   }
 }
 
-const isGandalfTable = (file) => HEADER_LINE.test(readHead(file));
+function files(dir) {
+  const out = [];
+  if (!isDir(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...files(full));
+    else if (e.isFile()) out.push(full);
+  }
+  return out;
+}
+const mdFiles = (dir) => files(dir).filter((f) => f.endsWith('.md'));
+const PRESERVED = /^archive\/(before-gandalf|tables-before)-/;
+
+// The bank's .md files whose links Gandalf may fix when files move. Never personal notes (local/), originals it
+// promised to keep byte for byte (archive/before-gandalf-*, archive/tables-before-*), or another tool's files.
+function liveMd(bank, other = []) {
+  return mdFiles(bank).filter((f) => {
+    const rel = toPosix(path.relative(bank, f));
+    return !rel.startsWith('local/') && !PRESERVED.test(rel) && !other.includes(rel.split('/')[0]);
+  });
+}
+// The .md files directly in a folder (an item folder or now/), sorted.
+const topMd = (dir) => (isDir(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.md')).sort().map((n) => path.join(dir, n)).filter(isFile) : []);
+
+function slug(text, max = 50) {
+  const s = String(text || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max).replace(/-+$/, '');
+  return s || 'item';
+}
+const oneLine = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const listNames = (names, max = 4) => names.slice(0, max).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '');
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+
+// ---------- links ----------
+
+const LINK = /\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
+const external = (target) => /^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target);
+
+// Rewrite relative links in `text` for content that moves from oldDir to newDir, and for targets in `moves`
+// (absolute old path -> absolute new path).
+function rewriteLinks(text, oldDir, newDir, moves) {
+  return text.replace(LINK, (whole, target, title) => {
+    if (external(target)) return whole;
+    const [p, anchor] = target.split('#');
+    const oldAbs = path.resolve(oldDir, decodeURI(p));
+    const newAbs = moves.get(oldAbs) || oldAbs;
+    if (oldDir === newDir && newAbs === oldAbs) return whole;
+    const rel = toPosix(path.relative(newDir, newAbs)) || '.';
+    return `](${encodeURI(rel)}${anchor !== undefined ? `#${anchor}` : ''}${title})`;
+  });
+}
+
+// Absolute paths of the relative links in `text`, resolved from `dir`.
+function linksIn(text, dir) {
+  const out = [];
+  for (const m of text.matchAll(LINK)) {
+    if (!external(m[1])) out.push(path.resolve(dir, decodeURI(m[1].split('#')[0])));
+  }
+  return out;
+}
+
+// ---------- items: one file each, with a short front matter ----------
+
+// { meta, body } for a file that opens with `---` front matter of `key: value` lines; null otherwise.
+function parseItem(text) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+  if (!m) return null;
+  const meta = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = line.match(/^([a-z_]+):[ \t]*(.*)$/);
+    if (kv) meta[kv[1]] = kv[2].trim();
+  }
+  return { meta, body: text.slice(m[0].length) };
+}
+const looksLikeItem = (file) => {
+  const item = parseItem(readHead(file, 4096));
+  return !!(item && item.meta.title !== undefined && item.meta.status !== undefined);
+};
+
+// Change one front matter line in place (or add it), leaving every other byte alone.
+function setField(text, key, value) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return text;
+  const line = `${key}:${value ? ` ${value}` : ''}`;
+  const re = new RegExp(`^${key}:.*$`, 'm');
+  const head = re.test(m[1]) ? m[1].replace(re, line) : `${m[1]}\n${line}`;
+  return `---\n${head}\n---${text.slice(m[0].length)}`;
+}
+
+function renderItem(meta, body) {
+  const head = Object.entries(meta).map(([k, v]) => `${k}:${v ? ` ${v}` : ''}`).join('\n');
+  return `---\n${head}\n---\n\n${body.trim() ? `${body.trim()}\n` : ''}`;
+}
+
+// Every item in the bank's item folders: { kind, file, meta, text }. Files without front matter are skipped here;
+// check reports them.
+function listItems(bank, limit = Infinity) {
+  const out = [];
+  for (const [kind, k] of Object.entries(KINDS)) {
+    for (const file of topMd(path.join(bank, k.dir))) {
+      if (out.length >= limit) return out;
+      const text = fs.readFileSync(file, 'utf8');
+      const item = parseItem(text);
+      if (item) out.push({ kind, file, meta: item.meta, text });
+    }
+  }
+  return out;
+}
+
+// A free path: `file`, or the same name with -2, -3... before the extension.
+function freePath(file, taken = new Set()) {
+  const ext = path.extname(file);
+  const base = file.slice(0, file.length - ext.length);
+  let out = file;
+  for (let i = 2; present(out) || taken.has(out); i++) out = `${base}-${i}${ext}`;
+  return out;
+}
+
+// Markdown links for --link values: a bank-relative path becomes a link from the item's folder; a URL stays as is.
+function linkLines(bank, dir, links) {
+  return links.map((l) => (/^[a-z][a-z0-9+.-]*:/i.test(l) ? `<${l}>` : `[${l}](${encodeURI(toPosix(path.relative(dir, path.resolve(bank, l))))})`));
+}
+
+// Writes one item file and returns its path. The file name is the ID: the opened date and a slug of the title, with
+// -2, -3... when that name is taken, so two branches never hand out the same one by counting.
+function newItem(bank, kind, title, { status, owner = '', why = '', links = [], today, extra = {}, body }) {
+  const k = KINDS[kind];
+  const dir = path.join(bank, k.dir);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = freePath(path.join(dir, `${today}-${slug(title)}.md`));
+  const meta = { title: oneLine(title), status: status || k.start, opened: today, closed: '', owner: oneLine(owner), ...extra };
+  const text = body !== undefined ? body : `Why: ${oneLine(why)}\n\nLinks: ${linkLines(bank, dir, links).join(' ')}`;
+  fs.writeFileSync(file, renderItem(meta, text.replace(/: +(\n|$)/g, ':$1')));
+  return file;
+}
+
+// ---------- who is working (for their now file) ----------
+
+// A file-name-safe handle: --user, then GANDALF_USER, then git's user.name, then the OS login. Never the email.
+function me(root, override) {
+  let name = override || process.env.GANDALF_USER || '';
+  if (!name) {
+    try {
+      name = execFileSync('git', ['config', 'user.name'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch { /* no git or no name */ }
+  }
+  if (!name) {
+    try {
+      name = os.userInfo().username;
+    } catch { /* no OS user */ }
+  }
+  return slug(name, 40) === 'item' ? 'me' : slug(name, 40);
+}
+
+const nowText = (who) => `# Now: ${who}\n\nYour own notes, at most ${NOW_LINES} lines. Only you edit this file; it's read at the start of your sessions.\n\n## In flight\n\n## Blocked\n\n## Next\n`;
+const FOCUS_TEXT = `# Team focus\n\nWhat the whole team is on, at most ${FOCUS_LINES} lines. The lead keeps it current; everyone else edits their own now file.\n\n## Focus\n\n## Next\n`;
+
+// ---------- what's here (read-only) ----------
+
+const isGandalfTable = (file) => TABLE_HEADER.test(readHead(file));
+const isGenerated = (file) => readHead(file, 1024).includes(INDEX_MARKER);
+const holdsItems = (dir) => topMd(dir).slice(0, 50).some(looksLikeItem);
+
+// Entries of another tool's bank that the user chose to keep (Keep both), from the decision that recorded it.
+function keptEntries(bank) {
+  const kept = new Set();
+  for (const f of topMd(path.join(bank, KINDS.decision.dir)).slice(0, 500)) {
+    const item = parseItem(readHead(f, 8192));
+    if (item && item.meta.kept && item.meta.status === 'accepted') item.meta.kept.split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => kept.add(n));
+  }
+  return kept;
+}
 
 // What memory-bank/ holds today:
 //   none     no folder          empty    a folder with nothing in it
 //   gandalf  Gandalf's bank     foreign  another tool made it and Gandalf hasn't adopted it
-//   mixed    Gandalf's tables next to files from the Cline-style layout (kept side by side)
-// `other` is what isn't Gandalf's: every entry of a foreign bank, or the Cline-style entries of a mixed one (files a
-// user added to Gandalf's own bank by hand stay theirs). `clashes` are files in Gandalf's table names that aren't
-// Gandalf tables, so the two layouts can't share the folder. `style` is true when the Cline-style layout shows.
+//   mixed    Gandalf's bank next to another tool's files (kept side by side)
+// `layout` is 'items' (one file per item) or 'tables' (the old shared tables, which need `upgrade`).
+// `other` is what isn't Gandalf's: every entry of a foreign bank, or in a mixed one the Cline-style entries and those
+// recorded by Keep both (files a user added to Gandalf's bank by hand stay theirs). `clashes` are entries that use
+// Gandalf's names in another shape, so the two can't share the folder. `style` is true when the Cline layout shows.
 function survey(root) {
   const bank = path.join(root, BANK);
-  const result = (state, other = [], clashes = []) => ({ state, other, clashes, style: other.some((n) => OTHER_TOOL.has(n)) });
+  const result = (state, other = [], clashes = [], layout = null) => ({ state, other, clashes, style: other.some((n) => OTHER_TOOL.has(n)), layout });
   let entries;
   try {
     if (!fs.statSync(bank).isDirectory()) return result('none'); // follows a symlinked bank
@@ -187,17 +324,19 @@ function survey(root) {
     return result('none');
   }
   if (!entries.length) return result('empty');
-  const tables = Object.keys(TABLES).map((n) => `${n}.md`).filter((f) => entries.includes(f));
-  const ours = tables.filter((f) => isGandalfTable(path.join(bank, f)));
-  const clashes = tables.filter((f) => !ours.includes(f));
-  try {
-    for (const n of fs.readdirSync(path.join(bank, 'archive')).sort()) {
-      if (/^\d{4}-\d{2}\.md$/.test(n) && !isGandalfTable(path.join(bank, 'archive', n))) clashes.push(`archive/${n}`);
-    }
-  } catch { /* no archive yet */ }
-  if (ours.length || (!clashes.length && entries.every((n) => LAYOUT.has(n)))) {
-    const other = entries.filter((n) => OTHER_TOOL.has(n));
-    return result(other.length ? 'mixed' : 'gandalf', other, clashes);
+  const tables = TABLE_FILES.filter((f) => entries.includes(f) && isGandalfTable(path.join(bank, f)));
+  const itemDirs = ITEM_DIRS.filter((d) => entries.includes(d) && holdsItems(path.join(bank, d)));
+  // Their own folder in one of Gandalf's item folder names: the two layouts can't share it.
+  const clashes = ITEM_DIRS.filter((d) => entries.includes(d) && !itemDirs.includes(d) && topMd(path.join(bank, d)).length);
+  const kept = itemDirs.includes(KINDS.decision.dir) ? keptEntries(bank) : new Set();
+  const ours = (n) => {
+    if (kept.has(n) || clashes.includes(n)) return false;
+    if (n === 'index.md') return isGenerated(path.join(bank, n)); // their index stays theirs; Gandalf won't overwrite it
+    return LAYOUT_NOW.has(n) || (LAYOUT_OLD.has(n) && (!TABLE_FILES.includes(n) || tables.includes(n)));
+  };
+  if (tables.length || itemDirs.length || (!clashes.length && entries.every(ours))) {
+    const other = entries.filter((n) => !ours(n) && (OTHER_TOOL.has(n) || kept.has(n)));
+    return result(other.length ? 'mixed' : 'gandalf', other, clashes, tables.length ? 'tables' : 'items');
   }
   return result('foreign', entries, clashes);
 }
@@ -234,47 +373,77 @@ function gandalfDocs(root) {
   return /Gandalf's review and standards-check skills/.test(readHead(path.join(root, 'docs', 'standards.md')));
 }
 
-// ---------- files ----------
+// ---------- git ----------
 
-function bankPaths(root) {
-  const bank = path.join(root, BANK);
-  return { bank, file: (name) => path.join(bank, `${name}.md`) };
-}
-
-function writeIfMissing(file, text, created) {
-  if (fs.existsSync(file)) return;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-  created.push(file);
-}
-
-// ---------- git choice ----------
-
-const IGNORE_LINES = [BANK, `${BANK}/`, `/${BANK}`, `/${BANK}/`];
-
-function ignored(root) {
+const git = (root, args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const insideGit = (root) => git(root, ['rev-parse', '--is-inside-work-tree']).stdout.trim() === 'true';
+const bankIsLink = (root) => {
   try {
-    execFileSync('git', ['check-ignore', '-q', '--no-index', `${BANK}/`], { cwd: root, stdio: 'ignore' });
-    return true;
+    return fs.lstatSync(path.join(root, BANK)).isSymbolicLink();
   } catch {
-    return false; // not ignored, or not a git repo
+    return false;
+  }
+};
+
+// true or false, or null when git can't say (not a repo, or git refuses the path).
+function gitIgnored(root, rel) {
+  const r = git(root, ['check-ignore', '-q', '--no-index', rel]);
+  return r.status === 0 ? true : r.status === 1 ? false : null;
+}
+
+// A symlinked bank is one path to git: asking about `memory-bank/` fails as "beyond a symbolic link".
+const ignored = (root) => gitIgnored(root, bankIsLink(root) ? BANK : `${BANK}/`) === true;
+
+// How the existing bank sits with git: 'link' (a symlink, its files live outside this repo), 'ignore' or 'commit'.
+const gitState = (root) => (bankIsLink(root) ? 'link' : ignored(root) ? 'ignore' : 'commit');
+
+function trackedFiles(root) {
+  const r = git(root, ['ls-files', '-z', '--', BANK]);
+  return new Set(r.status === 0 ? r.stdout.split('\0').filter(Boolean) : []);
+}
+
+function tracked(root, rel) {
+  return git(root, ['ls-files', '--error-unmatch', '--', rel]).status === 0;
+}
+
+function move(root, fromRel, toRel, useGit) {
+  fs.mkdirSync(path.dirname(path.join(root, toRel)), { recursive: true });
+  if (useGit) execFileSync('git', ['mv', '--', fromRel, toRel], { cwd: root, stdio: 'ignore' });
+  else fs.renameSync(path.join(root, fromRel), path.join(root, toRel));
+}
+
+// Adds each line that isn't in the file yet. Returns the lines it added.
+function addLines(file, lines) {
+  const text = isFile(file) ? fs.readFileSync(file, 'utf8') : '';
+  const have = new Set(text.split(/\r?\n/).map((l) => l.trim()));
+  const missing = lines.filter((l) => !have.has(l));
+  if (missing.length) fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
+  return missing;
+}
+
+// A committed bank keeps personal notes and the generated index out of git, and lets one person's now file merge
+// from two branches without a conflict. Says what it added.
+function teamGitFiles(root) {
+  // A memory-bank/index.md someone else wrote stays theirs, in git as before.
+  const index = path.join(root, BANK, 'index.md');
+  const theirIndex = present(index) && !isGenerated(index);
+  const ignores = TEAM_IGNORES.filter((l) => !(theirIndex && l.endsWith('index.md')) && gitIgnored(root, l.slice(1).replace(/\/$/, '/x')) !== true);
+  for (const l of addLines(path.join(root, '.gitignore'), ignores)) console.log(`added ${l} to .gitignore`);
+  const attrs = path.join(root, '.gitattributes');
+  if (!/^\S*memory-bank\/now\/\S*\s+.*\bmerge=union\b/m.test(isFile(attrs) ? fs.readFileSync(attrs, 'utf8') : '')) {
+    for (const l of addLines(attrs, [UNION])) console.log(`added "${l}" to .gitattributes`);
   }
 }
 
-function addIgnore(root) {
-  const f = path.join(root, '.gitignore');
-  const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
-  if (text.split(/\r?\n/).some((l) => IGNORE_LINES.includes(l.trim()))) return false;
-  fs.writeFileSync(f, `${text}${text && !text.endsWith('\n') ? '\n' : ''}/${BANK}/\n`);
-  return true;
-}
+// ---------- the user's choice ----------
 
 // The user's answer, or the choice already made for Gandalf's existing bank. null = ask the user first.
 // An empty folder or another tool's bank is no choice made for Gandalf.
 function gitMode(root, mode) {
   if (mode === 'commit' || mode === 'ignore') return mode;
+  if (mode === 'link' && bankIsLink(root)) return mode; // adopt keeps a symlinked bank as it is
   if (mode) throw new Error(`--git must be commit or ignore, not "${mode}"`);
-  if (['gandalf', 'mixed'].includes(survey(root).state)) return ignored(root) ? 'ignore' : 'commit';
+  if (['gandalf', 'mixed'].includes(survey(root).state)) return gitState(root);
   return null;
 }
 
@@ -286,8 +455,6 @@ function askFirst(cmd) {
   return 2;
 }
 
-const listNames = (names, max = 4) => names.slice(0, max).join(', ') + (names.length > max ? ` and ${names.length - max} more` : '');
-
 // Another tool's bank isn't Gandalf's to write into until the user picks how to adopt it.
 function foreignStop(s) {
   console.error(`memory-bank: ${BANK}/ here was made by another tool (${listNames(s.other)}). Nothing was changed.`);
@@ -295,215 +462,307 @@ function foreignStop(s) {
   return 2;
 }
 
+function tablesStop() {
+  console.error(`memory-bank: ${BANK}/ still keeps Gandalf's old shared tables, which conflict when several people merge. Nothing was changed.`);
+  console.error('Run upgrade: it shows the user a short card and changes nothing until they pick.');
+  return 2;
+}
+
+// The bank, when Gandalf may write to it; otherwise prints why not and returns null.
+function writable(root) {
+  const s = survey(root);
+  if (s.state === 'none' || s.state === 'empty') {
+    console.error(`memory-bank: no ${BANK}/ here. Ask the user before creating one (gandalf:memory).`);
+    return null;
+  }
+  if (s.state === 'foreign') return foreignStop(s) && null;
+  if (s.layout === 'tables') return tablesStop() && null;
+  return s;
+}
+
 // ---------- commands ----------
 
-function init(root, mode, today, { why = "The user's choice at setup", adopting = false } = {}) {
+function writeIfMissing(file, text, created) {
+  if (present(file)) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  created.push(file);
+}
+
+function init(root, mode, today, { why = "The user's choice at setup", adopting = false, user } = {}) {
   const s = survey(root);
   if (s.state === 'foreign' && !adopting) return foreignStop(s);
+  if (s.layout === 'tables') return tablesStop();
   const choice = gitMode(root, mode);
   if (!choice) return askFirst('init');
+  if (choice === 'commit' && bankIsLink(root)) {
+    console.error(`memory-bank: ${BANK} is a link to a folder outside this repo, so git can't commit what's in it. Nothing was created.`);
+    console.error('Tell the user. Keep it as a link (--git ignore), or replace the link with a real folder only with their yes.');
+    return 2;
+  }
   if (choice === 'commit' && ignored(root)) {
     console.error(`memory-bank: ${BANK}/ is ignored by git here, so it can't be committed. Nothing was created.`);
     console.error("Tell the user. Change .gitignore only with their yes, or run with --git ignore if that's their choice.");
     return 2;
   }
-  const { bank, file } = bankPaths(root);
+  const bank = path.join(root, BANK);
   const created = [];
+  const firstDecision = !topMd(path.join(bank, KINDS.decision.dir)).length;
   writeIfMissing(path.join(bank, 'README.md'), fs.readFileSync(path.join(__dirname, 'memory-bank-readme.md'), 'utf8'), created);
-  writeIfMissing(file('now'), '# Now\n\nOne screen, at most 40 lines. Read at the start of every session.\n\n## Focus\n\n## In flight\n\n## Blocked\n\n## Next\n', created);
-  for (const [name, t] of Object.entries(TABLES)) {
-    let text = emptyTable(t.title, t.intro);
-    if (name === 'decisions') {
-      const item = choice === 'commit' ? 'Memory bank is committed with the code' : 'Memory bank stays out of git (local only, in .gitignore)';
-      text += `| D-001 | ${item} | ${why} | accepted | ${today} | | |\n`;
-    }
-    writeIfMissing(file(name), text, created);
+  writeIfMissing(path.join(bank, 'focus.md'), FOCUS_TEXT, created);
+  const who = me(root, user);
+  writeIfMissing(path.join(bank, 'now', `${who}.md`), nowText(who), created);
+  if (firstDecision) {
+    const title = { commit: 'Memory bank is committed with the code', ignore: 'Memory bank stays out of git (local only, in .gitignore)', link: 'Memory bank is a link to a folder outside this repo' }[choice];
+    created.push(newItem(bank, 'decision', title, { why, today }));
   }
-  for (const d of FOLDERS) {
+  // Empty folders get a .gitkeep so git keeps them; folders that hold anything don't need one.
+  for (const d of [...ITEM_DIRS, ...DOC_FOLDERS, 'runbooks', 'archive']) {
     const dir = path.join(bank, d);
-    if (!fs.existsSync(dir) || fs.readdirSync(dir).length === 0) writeIfMissing(path.join(dir, '.gitkeep'), '', created);
+    if (!isDir(dir) || !fs.readdirSync(dir).length) writeIfMissing(path.join(dir, '.gitkeep'), '', created);
   }
   for (const f of created) console.log(`created ${toPosix(path.relative(root, f))}`);
   if (!created.length) console.log('memory-bank: already set up, nothing created.');
-  if (choice === 'ignore' && !ignored(root) && addIgnore(root)) console.log(`added /${BANK}/ to .gitignore`);
+  if (choice === 'commit') teamGitFiles(root);
+  if (choice === 'ignore' && !ignored(root)) {
+    const line = bankIsLink(root) ? `/${BANK}` : `/${BANK}/`;
+    if (addLines(path.join(root, '.gitignore'), [line]).length) console.log(`added ${line} to .gitignore`);
+  }
   return 0;
 }
 
-function allRows(bank) {
-  const rows = [];
-  for (const name of Object.keys(TABLES)) {
-    const f = path.join(bank, `${name}.md`);
-    if (fs.existsSync(f)) rows.push(...parseTable(fs.readFileSync(f, 'utf8'), f).rows.map((r) => ({ ...r, file: f })));
-  }
-  const arch = path.join(bank, 'archive');
-  if (fs.existsSync(arch)) {
-    for (const f of fs.readdirSync(arch).filter((n) => /^\d{4}-\d{2}\.md$/.test(n))) {
-      rows.push(...parseTable(fs.readFileSync(path.join(arch, f), 'utf8'), f).rows.map((r) => ({ ...r, file: path.join(arch, f) })));
-    }
-  }
-  return rows;
-}
-
-function nextId(bank, prefix) {
-  let max = 0;
-  for (const r of allRows(bank)) {
-    const m = r.ID.match(ID);
-    if (m && m[1] === prefix) max = Math.max(max, Number(m[2]));
-  }
-  return `${prefix}-${String(max + 1).padStart(3, '0')}`;
-}
-
-function next(root, prefix) {
-  if (!/^[DTP]$/.test(prefix || '')) {
-    console.error('memory-bank: next needs D, T or P.');
+function newCmd(root, kind, title, o) {
+  if (!KINDS[kind]) {
+    console.error('memory-bank: new takes decision, todo or patch, then a title.');
     return 2;
   }
-  const { bank } = bankPaths(root);
-  if (!fs.existsSync(bank)) {
-    console.error(`memory-bank: no ${BANK}/ here. Ask the user before creating one (gandalf:memory).`);
+  if (!oneLine(title)) {
+    console.error(`memory-bank: new ${kind} needs a title.`);
     return 2;
   }
-  const s = survey(root);
-  if (s.state === 'foreign') return foreignStop(s);
-  console.log(nextId(bank, prefix));
+  if (o.status && !KINDS[kind].statuses.includes(o.status)) {
+    console.error(`memory-bank: a ${kind} status is one of ${KINDS[kind].statuses.join(', ')}.`);
+    return 2;
+  }
+  if (!writable(root)) return 2;
+  const file = newItem(path.join(root, BANK), kind, title, o);
+  console.log(toPosix(path.relative(root, file)));
   return 0;
 }
 
-function problems(root) {
-  const { bank } = bankPaths(root);
-  const out = [];
-  if (!fs.existsSync(bank)) return [`${BANK}/ does not exist; ask the user before creating it (gandalf:memory)`];
-  const s = survey(root);
-  if (s.state === 'foreign') return [`${BANK}/ was made by another tool (${listNames(s.other)}) and Gandalf hasn't adopted it; run adopt, which asks the user first`];
-  let rows;
-  try {
-    rows = allRows(bank);
-  } catch (e) {
-    return [e.message];
+function nowCmd(root, user) {
+  if (!writable(root)) return 2;
+  const who = me(root, user);
+  const file = path.join(root, BANK, 'now', `${who}.md`);
+  if (!present(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, nowText(who));
   }
-  const seen = new Map();
-  for (const r of rows) {
-    const where = toPosix(path.relative(root, r.file));
-    const table = path.basename(r.file, '.md');
-    const m = r.ID.match(ID);
-    if (!m) out.push(`${where}: bad ID "${r.ID}" (use D-001, T-001 or P-001)`);
-    else if (TABLES[table] && TABLES[table].prefix && m[1] !== TABLES[table].prefix) out.push(`${where}: ${r.ID} belongs in a ${m[1]}- table`);
-    if (seen.has(r.ID)) out.push(`${where}: duplicate ID ${r.ID} (also in ${seen.get(r.ID)})`);
-    seen.set(r.ID, where);
-    const statuses = TABLES[table] ? TABLES[table].statuses : ['superseded', 'done', 'dropped'];
-    if (!statuses.includes(r.Status)) out.push(`${where}: ${r.ID} has status "${r.Status}" (use ${statuses.join(', ')})`);
-    for (const c of ['Opened', 'Closed']) if (r[c] && !DATE.test(r[c])) out.push(`${where}: ${r.ID} ${c} "${r[c]}" is not YYYY-MM-DD`);
-    if (!r.Item) out.push(`${where}: ${r.ID} has no Item`);
-    for (const target of linkedPaths(r, path.dirname(r.file))) {
-      if (!fs.existsSync(target)) out.push(`${where}: ${r.ID} links to a missing file ${toPosix(path.relative(root, target))}`);
+  console.log(toPosix(path.relative(root, file)));
+  return 0;
+}
+
+// ---------- index (generated, never committed) ----------
+
+const ORDER = ['doing', 'blocked', 'open', 'proposed', 'accepted', 'done', 'dropped', 'superseded'];
+const cell = (t) => oneLine(t).replace(/\|/g, '\\|');
+
+function indexText(bank) {
+  const all = listItems(bank);
+  const row = (it) => `| [${cell(it.meta.title)}](${encodeURI(toPosix(path.relative(bank, it.file)))}) | ${cell(it.meta.status)} | ${cell(it.meta.owner)} | ${cell(it.meta.opened)} |`;
+  const sorted = (list) => list.sort((a, b) => ORDER.indexOf(a.meta.status) - ORDER.indexOf(b.meta.status) || String(a.meta.opened).localeCompare(String(b.meta.opened)));
+  const out = ['# Index', '', INDEX_MARKER, '', 'Start with [focus.md](focus.md), then your own file in [now/](now/).', ''];
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const open = sorted(all.filter((it) => it.kind === kind && !k.closed.includes(it.meta.status)));
+    out.push(`## ${k.label} (${open.length})`, '');
+    if (open.length) out.push('| Item | Status | Owner | Opened |', '|---|---|---|---|', ...open.map(row), '');
+  }
+  const finished = all.filter((it) => KINDS[it.kind].closed.includes(it.meta.status));
+  out.push(`## Finished, not archived yet (${finished.length})`, '');
+  if (finished.length) out.push('| Item | Status | Owner | Opened |', '|---|---|---|---|', ...sorted(finished).map(row), '');
+  const people = topMd(path.join(bank, 'now')).map((f) => `[${path.basename(f, '.md')}](now/${encodeURI(path.basename(f))})`);
+  out.push('## Now files', '', people.length ? people.join(' · ') : 'None yet.', '');
+  return out.join('\n');
+}
+
+// Writes index.md unless someone else's file has that name. Returns false when it can't.
+function writeIndex(bank) {
+  const file = path.join(bank, 'index.md');
+  if (present(file) && !isGenerated(file)) return false;
+  const text = indexText(bank);
+  if (readHead(file, 1 << 22) !== text) fs.writeFileSync(file, text);
+  return true;
+}
+
+function index(root) {
+  if (!writable(root)) return 2;
+  const bank = path.join(root, BANK);
+  if (!writeIndex(bank)) {
+    console.error(`memory-bank: ${BANK}/index.md isn't Gandalf's generated index, so it was left alone. Ask the user to rename it.`);
+    return 2;
+  }
+  const n = listItems(bank).filter((it) => !KINDS[it.kind].closed.includes(it.meta.status)).length;
+  console.log(`memory-bank: wrote ${BANK}/index.md (${n} open item(s)). It's generated: don't edit or commit it.`);
+  return 0;
+}
+
+// ---------- check ----------
+
+let secrets = null;
+function secretScanner() {
+  if (secrets === null) {
+    try {
+      secrets = require(path.join(__dirname, '..', '..', 'hooks', 'scripts', 'secrets.js'));
+    } catch {
+      secrets = false;
     }
   }
-  return out;
+  return secrets;
+}
+
+// { problems, warnings }. Problems fail check (and block archive); warnings are worth a look.
+function review(root) {
+  const bank = path.join(root, BANK);
+  const problems = [];
+  const warnings = [];
+  const rel = (f) => toPosix(path.relative(root, f));
+  if (!isDir(bank)) return { problems: [`${BANK}/ does not exist; ask the user before creating it (gandalf:memory)`], warnings };
+  const s = survey(root);
+  if (s.state === 'foreign') return { problems: [`${BANK}/ was made by another tool (${listNames(s.other)}) and Gandalf hasn't adopted it; run adopt, which asks the user first`], warnings };
+  if (s.layout === 'tables') return { problems: [`${BANK}/ still keeps Gandalf's old shared tables, which conflict when several people merge; run upgrade, which asks the user first`], warnings };
+  for (const c of s.clashes) problems.push(`${BANK}/${c} uses a name from Gandalf's layout but isn't Gandalf's; ask the user to rename it`);
+  if (present(path.join(bank, 'index.md')) && !isGenerated(path.join(bank, 'index.md'))) warnings.push(`${BANK}/index.md isn't Gandalf's generated index, so index won't write one; rename it if the team wants Gandalf's`);
+
+  for (const [kind, k] of Object.entries(KINDS)) {
+    for (const f of topMd(path.join(bank, k.dir))) {
+      const where = rel(f);
+      const text = fs.readFileSync(f, 'utf8');
+      if (!ITEM_NAME.test(path.basename(f))) problems.push(`${where}: name it YYYY-MM-DD-<slug>.md (new ${kind} does)`);
+      const item = parseItem(text);
+      if (!item) {
+        problems.push(`${where}: no front matter (title, status, opened, closed, owner)`);
+        continue;
+      }
+      const m = item.meta;
+      if (!m.title) problems.push(`${where}: no title`);
+      if (!k.statuses.includes(m.status)) problems.push(`${where}: status "${m.status || ''}" (use ${k.statuses.join(', ')})`);
+      if (!m.opened) problems.push(`${where}: no opened date`);
+      for (const c of ['opened', 'closed']) if (m[c] && !DATE.test(m[c])) problems.push(`${where}: ${c} "${m[c]}" is not YYYY-MM-DD`);
+      for (const target of linksIn(text, path.dirname(f))) if (!present(target)) problems.push(`${where}: links to a missing file ${rel(target)}`);
+    }
+  }
+  for (const f of topMd(path.join(bank, 'now'))) {
+    const lines = fs.readFileSync(f, 'utf8').split('\n');
+    if (lines.length > NOW_LINES + 1) warnings.push(`${rel(f)}: ${lines.length} lines; keep a now file under ${NOW_LINES}`);
+    const heads = lines.filter((l) => /^## /.test(l));
+    const twice = heads.find((h, i) => heads.indexOf(h) !== i);
+    if (twice) warnings.push(`${rel(f)}: "${twice}" appears twice, likely from merging two branches; tidy it`);
+  }
+  const focus = path.join(bank, 'focus.md');
+  if (isFile(focus) && fs.readFileSync(focus, 'utf8').split('\n').length > FOCUS_LINES + 1) warnings.push(`${rel(focus)}: keep the team focus under ${FOCUS_LINES} lines`);
+
+  if (insideGit(root) && gitState(root) === 'commit') {
+    const index = path.join(bank, 'index.md');
+    const theirIndex = present(index) && !isGenerated(index);
+    if (!theirIndex && tracked(root, `${BANK}/index.md`)) problems.push(`${BANK}/index.md is generated but tracked by git; untrack it (git rm --cached ${BANK}/index.md)`);
+    if (gitIgnored(root, `${BANK}/local/x`) !== true) problems.push(`${BANK}/local/ isn't ignored by git, so personal notes could be committed; run init to add it to .gitignore`);
+    if (!theirIndex && gitIgnored(root, `${BANK}/index.md`) !== true) problems.push(`${BANK}/index.md isn't ignored by git; run init to add it to .gitignore`);
+    const attrs = path.join(root, '.gitattributes');
+    if (!/memory-bank\/now\/\S*\s+.*\bmerge=union\b/.test(isFile(attrs) ? fs.readFileSync(attrs, 'utf8') : '')) {
+      warnings.push(`.gitattributes doesn't mark ${BANK}/now/*.md merge=union, so one person's now file edited on two branches can conflict; run init to add it`);
+    }
+  }
+
+  const scan = secretScanner();
+  if (!scan) warnings.push('secret scan skipped: hooks/scripts/secrets.js is missing from this Gandalf install');
+  const local = path.join(bank, 'local') + path.sep;
+  for (const f of scan ? files(bank).filter((x) => !x.startsWith(local)) : []) {
+    const text = readHead(f, 1 << 20);
+    if (!text || text.includes('\0')) continue;
+    if (scan.hasSecret(text)) problems.push(`${rel(f)}: looks like it holds a secret or private key; remove it, and rotate it if it was ever committed`);
+    const personal = scan.personalData(text);
+    if (personal.length) warnings.push(`${rel(f)}: holds ${personal.join(' and ')}; remove personal data unless it's meant to be public`);
+  }
+  return { problems, warnings };
 }
 
 function check(root) {
-  const found = problems(root);
-  for (const p of found) console.log(p);
-  console.log(found.length ? `memory-bank: ${found.length} problem(s).` : 'memory-bank: tables are valid.');
-  return found.length ? 1 : 0;
+  const { problems, warnings } = review(root);
+  for (const p of problems) console.log(p);
+  for (const w of warnings) console.log(`warning: ${w}`);
+  console.log(problems.length ? `memory-bank: ${problems.length} problem(s).` : `memory-bank: valid${warnings.length ? `, ${warnings.length} warning(s)` : ''}.`);
+  return problems.length ? 1 : 0;
 }
 
+// ---------- archive ----------
+
 function archive(root, days, today) {
-  const { bank, file } = bankPaths(root);
-  const found = problems(root);
-  if (found.length) {
-    for (const p of found) console.error(p);
-    console.error('memory-bank: fix the tables first; nothing was moved.');
+  const bank = path.join(root, BANK);
+  if (!writable(root)) return 2;
+  const { problems } = review(root);
+  if (problems.length) {
+    for (const p of problems) console.error(p);
+    console.error('memory-bank: fix these first; nothing was moved.');
     return 2;
   }
-  const t = Object.fromEntries(Object.keys(TABLES).map((n) => [n, parseTable(fs.readFileSync(file(n), 'utf8'), file(n))]));
-  const cutoff = new Date(`${today}T00:00:00Z`).getTime() - days * 86400000;
-  const finished = (r) => r.Status === 'done' || r.Status === 'dropped';
-
-  // 1. Finished todo and patch rows move to done.
-  let toDone = 0;
-  for (const n of ['todo', 'patches']) {
-    for (const r of t[n].rows.filter(finished)) {
-      r.Closed = r.Closed || today;
-      t.done.rows.push(r);
-      toDone++;
-    }
-    t[n].rows = t[n].rows.filter((r) => !finished(r));
-  }
-  // 2. Superseded decisions and done rows past the window go to archive/YYYY-MM.md. A done row with no
-  //    Closed date starts its window today.
-  for (const r of t.done.rows) r.Closed = r.Closed || today;
+  const cutoff = Date.parse(`${today}T00:00:00Z`) - days * 86400000;
+  const all = listItems(bank);
   const leaving = [];
-  for (const r of t.decisions.rows.filter((x) => x.Status === 'superseded')) leaving.push({ row: r, decision: true });
-  t.decisions.rows = t.decisions.rows.filter((r) => r.Status !== 'superseded');
-  for (const r of t.done.rows.filter((x) => new Date(`${x.Closed}T00:00:00Z`).getTime() <= cutoff)) leaving.push({ row: r, decision: false });
-  t.done.rows = t.done.rows.filter((r) => !leaving.some((l) => l.row === r));
-  for (const l of leaving) l.row.Closed = l.row.Closed || today;
-
-  // 3. Docs that only leaving rows link to move with them. Accepted ADRs stay unless a superseded decision takes them.
-  const staying = new Set(Object.values(t).flatMap((x) => x.rows).flatMap((r) => linkedPaths(r, bank)));
+  let stamped = 0;
+  for (const it of all) {
+    if (!KINDS[it.kind].closed.includes(it.meta.status)) continue;
+    // A finished item without a closed date starts its window today.
+    if (!it.meta.closed) {
+      it.text = setField(it.text, 'closed', today);
+      it.meta.closed = today;
+      fs.writeFileSync(it.file, it.text);
+      stamped++;
+    }
+    // Superseded decisions leave at once; done and dropped items after the window.
+    if (it.kind === 'decision' || Date.parse(`${it.meta.closed}T00:00:00Z`) <= cutoff) leaving.push(it);
+  }
+  const gone = new Set(leaving.map((it) => it.file));
+  const staying = new Set(all.filter((it) => !gone.has(it.file)).flatMap((it) => linksIn(it.text, path.dirname(it.file))));
+  // Another tool's kept files are never edited, so a doc they link to stays where it is.
+  const other = survey(root).other;
+  for (const f of other.flatMap((n) => mdFiles(path.join(bank, n)).concat(n.endsWith('.md') ? [path.join(bank, n)] : []))) {
+    for (const target of linksIn(readHead(f, 1 << 20), path.dirname(f))) staying.add(target);
+  }
   const moves = new Map();
-  for (const { row, decision } of leaving) {
-    for (const target of linkedPaths(row, bank)) {
-      const rel = toPosix(path.relative(bank, target));
-      const folder = rel.split('/')[0];
-      if (!OPEN_FOLDERS.includes(folder) || rel.split('/').length < 2) continue;
-      if (folder === 'adr' && !decision) continue;
-      if (staying.has(target) || !fs.existsSync(target)) continue;
-      moves.set(target, path.join(bank, 'archive', rel));
+  const taken = new Set();
+  const to = (dest) => {
+    const free = freePath(dest, taken);
+    taken.add(free);
+    return free;
+  };
+  for (const it of leaving) {
+    const month = path.join(bank, 'archive', it.meta.closed.slice(0, 7));
+    moves.set(it.file, to(path.join(month, KINDS[it.kind].dir, path.basename(it.file))));
+    // Docs only this item links to go with it. Accepted ADRs stay unless a superseded decision takes them.
+    for (const target of linksIn(it.text, path.dirname(it.file))) {
+      const r = toPosix(path.relative(bank, target));
+      const folder = r.split('/')[0];
+      if (!ARCHIVE_DOCS.includes(folder) || r.split('/').length < 2) continue;
+      if (folder === 'adr' && it.kind !== 'decision') continue;
+      if (staying.has(target) || moves.has(target) || !isFile(target)) continue;
+      moves.set(target, to(path.join(month, r)));
     }
   }
-
-  // 4. Write: archived rows (links rewritten for their new folder), the four tables, then every other file's links, then move docs.
-  const archDir = path.join(bank, 'archive');
-  const byMonth = new Map();
-  for (const { row } of leaving) {
-    const month = row.Closed.slice(0, 7);
-    for (const c of COLUMNS) row[c] = rewriteLinks(row[c], bank, archDir, moves);
-    if (!byMonth.has(month)) byMonth.set(month, []);
-    byMonth.get(month).push(row);
-  }
-  for (const [month, rows] of byMonth) {
-    const f = path.join(archDir, `${month}.md`);
-    fs.mkdirSync(archDir, { recursive: true });
-    const a = fs.existsSync(f) ? parseTable(fs.readFileSync(f, 'utf8'), f) : parseTable(emptyTable(`Archive ${month}`, 'Rows that left the tables this month. Read-only history.'), f);
-    a.rows.push(...rows);
-    fs.writeFileSync(f, renderTable(a));
-  }
-  for (const n of Object.keys(TABLES)) {
-    for (const r of t[n].rows) for (const c of COLUMNS) r[c] = rewriteLinks(r[c], bank, bank, moves);
-    fs.writeFileSync(file(n), renderTable(t[n]));
-  }
-  const tableFiles = new Set(Object.keys(TABLES).map(file));
-  for (const f of mdFiles(bank)) {
-    if (tableFiles.has(f)) continue; // already rewritten; other files only change where a target moved
-    const dest = moves.get(f) || f;
+  // Fix links in every file for where it (and what it points at) will be, then move.
+  for (const f of liveMd(bank, other)) {
     const text = fs.readFileSync(f, 'utf8');
-    const out = rewriteLinks(text, path.dirname(f), path.dirname(dest), moves);
+    const out = rewriteLinks(text, path.dirname(f), path.dirname(moves.get(f) || f), moves);
     if (out !== text) fs.writeFileSync(f, out);
   }
-  for (const [from, to] of moves) {
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.renameSync(from, to);
-  }
-  console.log(`memory-bank: ${toDone} row(s) to done, ${leaving.length} row(s) and ${moves.size} doc(s) to archive.`);
+  const inGit = trackedFiles(root);
+  const rel = (f) => toPosix(path.relative(root, f));
+  for (const [from, dest] of moves) move(root, rel(from), rel(dest), inGit.has(rel(from)));
+  if (isGenerated(path.join(bank, 'index.md'))) writeIndex(bank);
+  console.log(`memory-bank: ${leaving.length} item(s) and ${moves.size - leaving.length} doc(s) to archive${stamped ? `; closed date set to today on ${stamped}` : ''}.`);
   return 0;
 }
 
-function tracked(root, rel) {
-  try {
-    execFileSync('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: root, stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function move(root, fromRel, toRel, useGit) {
-  fs.mkdirSync(path.dirname(path.join(root, toRel)), { recursive: true });
-  if (useGit) execFileSync('git', ['mv', '--', fromRel, toRel], { cwd: root, stdio: 'ignore' });
-  else fs.renameSync(path.join(root, fromRel), path.join(root, toRel));
-}
+// ---------- migrate an older Gandalf docs/ ----------
 
 function migrate(root, mode, untrack, otherDocs, today) {
   const docs = path.join(root, 'docs');
@@ -513,6 +772,7 @@ function migrate(root, mode, untrack, otherDocs, today) {
   }
   const s = survey(root);
   if (s.state === 'foreign') return foreignStop(s);
+  if (s.layout === 'tables') return tablesStop();
   const plan = [];
   const skipped = [];
   const consider = (rel) => (fs.existsSync(path.join(root, BANK, rel)) ? skipped : plan).push(rel);
@@ -530,16 +790,16 @@ function migrate(root, mode, untrack, otherDocs, today) {
   if (!otherDocs && !gandalfDocs(root)) {
     console.error("memory-bank: docs/ doesn't look like Gandalf made it: no older Gandalf block in AGENTS.md or CLAUDE.md");
     console.error("points at it, and docs/standards.md isn't from Gandalf's template. Nothing was moved.");
-    console.error("Leave it where it is and link its ADRs and specs from the bank's tables; other tools and links may rely on");
+    console.error('Leave it where it is and link its ADRs and specs from decision and to-do items; other tools and links may rely on');
     console.error('those paths. Move it only if the user asks for that, then re-run with --other-docs.');
     return 2;
   }
   const choice = gitMode(root, mode);
   if (!choice) return askFirst('migrate');
-  if (choice === 'commit' && ignored(root)) return init(root, choice, today); // refuses with the reason, moves nothing
+  if (choice === 'commit' && (ignored(root) || bankIsLink(root))) return init(root, choice, today); // refuses with the reason
   const inGit = new Set(plan.filter((rel) => tracked(root, `docs/${rel}`)));
-  if (choice === 'ignore' && inGit.size && !untrack) {
-    console.error(`memory-bank: ${inGit.size} of these docs are in git. Moving them into an ignored ${BANK}/ takes them out of the repo`);
+  if (choice !== 'commit' && inGit.size && !untrack) {
+    console.error(`memory-bank: ${inGit.size} of these docs are in git. Moving them into a ${BANK}/ git doesn't track takes them out of the repo`);
     console.error('for everyone on the next commit (they stay in history). Nothing was moved.');
     for (const rel of [...inGit].slice(0, 10)) console.error(`  docs/${rel}`);
     console.error('Ask the user. Re-run with --untrack only after a clear yes, or use --git commit.');
@@ -548,15 +808,12 @@ function migrate(root, mode, untrack, otherDocs, today) {
   for (const rel of plan) move(root, `docs/${rel}`, `${BANK}/${rel}`, choice === 'commit' && inGit.has(rel));
   init(root, choice, today); // after the moves, so folders that received files get no .gitkeep
   for (const m of plan) console.log(`moved docs/${m} -> ${BANK}/${m}`);
-  for (const s of skipped) console.log(`skipped docs/${s}: ${BANK}/${s} already exists`);
-  if (choice === 'ignore' && inGit.size) console.log(`${inGit.size} doc(s) now show as deleted in git status. Commit that only with the user's yes.`);
+  for (const x of skipped) console.log(`skipped docs/${x}: ${BANK}/${x} already exists`);
+  if (choice !== 'commit' && inGit.size) console.log(`${inGit.size} doc(s) now show as deleted in git status. Commit that only with the user's yes.`);
   // Folders left with only a .gitkeep are empty now; say so rather than delete anything.
   const leftovers = LEGACY.filter((d) => fs.existsSync(path.join(docs, d)) && files(path.join(docs, d)).every((f) => path.basename(f) === '.gitkeep'));
   if (leftovers.length) console.log(`Empty now, safe to remove: ${leftovers.map((d) => `docs/${d}/`).join(' ')}`);
-  let refs = '';
-  try {
-    refs = execFileSync('git', ['grep', '-n', '-I', '-E', `docs/(${LEGACY.join('|')})/|docs/standards\\.md`, '--', '.', `:!${BANK}/archive`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { /* no matches or not a git repo */ }
+  const refs = git(root, ['grep', '-n', '-I', '-E', `docs/(${LEGACY.join('|')})/|docs/standards\\.md`, '--', '.', `:!${BANK}/archive`]).stdout || '';
   if (refs.trim()) console.log(`\nStill pointing at the old docs/ paths (update these):\n${refs.trim()}`);
   console.log(`memory-bank: moved ${plan.length}, skipped ${skipped.length}. Product docs and anything else in docs/ stay where they are.`);
   return skipped.length ? 1 : 0;
@@ -564,17 +821,13 @@ function migrate(root, mode, untrack, otherDocs, today) {
 
 // ---------- adopt another tool's bank ----------
 
-const present = (p) => {
-  try {
-    fs.lstatSync(p);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 // Every file and symlink under a bank entry, so a move leaves nothing behind.
-const contents = (full) => (isDir(full) ? fs.readdirSync(full).sort().flatMap((e) => contents(path.join(full, e))) : [full]);
+const contents = (full) => {
+  try {
+    if (!fs.lstatSync(full).isSymbolicLink() && fs.statSync(full).isDirectory()) return fs.readdirSync(full).sort().flatMap((e) => contents(path.join(full, e)));
+  } catch { /* gone */ }
+  return [full];
+};
 
 function fingerprint(file) {
   const data = fs.lstatSync(file).isSymbolicLink() ? `link:${fs.readlinkSync(file)}` : fs.readFileSync(file);
@@ -583,95 +836,147 @@ function fingerprint(file) {
 
 // Removes the folders a move left empty. A folder that still holds anything stays.
 function pruneEmpty(dir) {
-  if (!isDir(dir)) return;
+  if (!isDir(dir) || fs.lstatSync(dir).isSymbolicLink()) return;
   for (const e of fs.readdirSync(dir)) pruneEmpty(path.join(dir, e));
   if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
 }
 
-function trackedFiles(root) {
-  try {
-    const out = execFileSync('git', ['ls-files', '-z', '--', BANK], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    return new Set(out.split('\0').filter(Boolean));
-  } catch {
-    return new Set(); // not a git repo
-  }
-}
-
-// Days since git last saw a change to these paths; null when git doesn't know them.
-function daysSinceChange(root, rels, today) {
-  try {
-    const d = execFileSync('git', ['log', '-1', '--format=%cs', '--', ...rels], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return DATE.test(d) ? Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000)) : null;
-  } catch {
-    return null;
-  }
-}
-
-function archiveDir(bank, today) {
+function archiveDir(bank, prefix, today) {
   for (let i = 1; ; i++) {
-    const dir = path.join(bank, 'archive', `${ARCHIVED}-${today}${i > 1 ? `-${i}` : ''}`);
+    const dir = path.join(bank, 'archive', `${prefix}-${today}${i > 1 ? `-${i}` : ''}`);
     if (!present(dir)) return dir;
   }
 }
 
-function addDecision(bank, item, why, link, today) {
-  const f = path.join(bank, 'decisions.md');
-  const t = parseTable(fs.readFileSync(f, 'utf8'), f);
-  const same = t.rows.find((r) => r.Item === item && r.Link === link);
-  if (same) return same.ID;
-  const id = nextId(bank, 'D');
-  t.rows.push({ ID: id, Item: item, Why: why, Status: 'accepted', Opened: today, Closed: '', Link: link });
-  fs.writeFileSync(f, renderTable(t));
-  return id;
+// Days since these bank entries last changed: git's last commit when it tracks them, else the newest file time.
+function lastChange(root, names, theirs, inGit, today) {
+  if (inGit) {
+    const d = git(root, ['log', '-1', '--format=%cs', '--', ...names.map((n) => `${BANK}/${n}`)]).stdout.trim();
+    if (DATE.test(d)) return Math.max(0, daysBetween(d, today));
+  }
+  let newest = 0;
+  for (const f of theirs.slice(0, 2000)) {
+    try {
+      newest = Math.max(newest, fs.lstatSync(f).mtimeMs);
+    } catch { /* gone */ }
+  }
+  return newest ? Math.max(0, daysBetween(new Date(newest).toISOString().slice(0, 10), today)) : null;
 }
 
-const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// Tracked files outside the bank that link to these entries by path.
+function referencedBy(root, names) {
+  if (!names.length) return [];
+  const alt = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const r = git(root, ['grep', '-l', '-I', '-E', `${BANK}/(${alt})`, '--', '.', `:!${BANK}`, `:!${BANK}/**`]);
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : [];
+}
+
+// Why the other tool's files may still be in use. Any signal makes Keep both the safer pick; `no-undo` alone also
+// rules out recommending Switch, because git can't put things back.
+function usage(root, s, theirs, git_, today) {
+  const bank = path.join(root, BANK);
+  const signals = [];
+  const wired = wiredBy(root, s.other.filter((n) => n.includes('.')));
+  if (wired.length) signals.push({ kind: 'setup', wired });
+  if (git_ === 'link') signals.push({ kind: 'link' });
+  if (git_ !== 'commit' && git_ !== 'link') signals.push({ kind: 'no-undo', git: git_ });
+  // Setup files are counted above; this is everything else in the repo that links to the files.
+  const setups = SETUPS.map(([f]) => f);
+  const refs = referencedBy(root, s.other).filter((f) => !setups.some((x) => f === x || f.startsWith(`${x}/`)));
+  if (refs.length) signals.push({ kind: 'code', refs });
+  const guides = [...new Set(theirs.map((f) => toPosix(path.relative(bank, f))).filter((r) => !OTHER_TOOL.has(r) && r.split('/').some((seg) => GUIDES.test(seg))).map((r) => r.split('/')[0]))];
+  if (guides.length) signals.push({ kind: 'guides', guides });
+  const days = lastChange(root, s.other, theirs, git_ === 'commit', today);
+  if (days !== null && days <= RECENT_DAYS) signals.push({ kind: 'recent', days });
+  return { signals, wired };
+}
+
 const ago = (d) => (d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// One reason per signal: a sentence for the recommendation, a few words for the "Also" line.
+function reason(sig, these) {
+  const These = capital(these);
+  switch (sig.kind) {
+    case 'setup': {
+      const w = sig.wired[0];
+      return { long: w.tool ? `${w.tool} is still set up to use ${these} files (\`${w.file}\`).` : `Your \`${w.file}\` still tells agents to use ${these} files.`, short: `${w.tool || `\`${w.file}\``} still points at them` };
+    }
+    case 'link':
+      return { long: `Your \`${BANK}\` is a link to a folder outside this repo, so git can't undo a switch.`, short: "it's a link to a folder outside this repo" };
+    case 'code':
+      return { long: `${plural(sig.refs.length, 'file')} in this repo link${sig.refs.length === 1 ? 's' : ''} to ${these} files, like \`${sig.refs[0]}\`.`, short: `${plural(sig.refs.length, 'file')} in the repo link${sig.refs.length === 1 ? 's' : ''} to them` };
+    case 'guides':
+      return { long: `${These} files include guidelines or decision records (\`${sig.guides[0]}\`) people may still follow.`, short: `they include guidelines (\`${sig.guides[0]}\`)` };
+    case 'recent':
+      return { long: `${These} files changed ${ago(sig.days)}, so someone may still update them.`, short: `they changed ${ago(sig.days)}` };
+    default:
+      return { long: `${These} files aren't in git${sig.git ? '' : ' yet'}, so git can't undo a switch.`, short: "git can't undo a switch here" };
+  }
+}
+
 const TITLES = { switch: 'Switch to Gandalf', 'keep-both': 'Keep both', 'not-now': 'Not now' };
 
 // The card the user decides on: what was found, one recommendation with at most five short bullets, and the
 // other choices in a line each. Plain words, no flags or git jargon: the agent shows it as printed.
-function card({ s, pick, why, options, count, dest, git, wired, days }) {
+function card({ s, pick, why, also, options, count, dest, git: g, cost }) {
   const mixed = s.state === 'mixed';
   const n = `${count} file${count === 1 ? '' : 's'}`;
   const style = s.style ? ' (Cline style)' : '';
-  const gitLine = { commit: 'It stays in git, like today.', ignore: 'It stays out of git, like today.' }[git] || null;
-  const tool = wired.length ? capital(wired[0].tool || `your ${wired[0].file}`) : null;
-  let heads = null;
-  if (tool) heads = `${tool} is still set up to use them, and would stop finding them.`;
-  else if (days !== null && days <= RECENT_DAYS) heads = `They last changed ${ago(days)}. If a teammate still updates them with another tool, pick Keep both.`;
+  const gitLine = { commit: 'It stays in git, like today.', ignore: 'It stays out of git, like today.', link: 'It stays a link to the same folder, like today.' }[g] || null;
   const choices = {
     switch: {
       title: mixed ? 'Switch fully to Gandalf' : TITLES.switch,
       bullets: [
         `${mixed ? 'Those' : 'Your'} ${n} move to \`${dest}/\`, unchanged.`,
-        mixed ? 'Gandalf folds what still matters into its own files.' : 'Gandalf builds its own files from them: `now.md`, the to-do and decision tables, `standards.md`.',
+        mixed ? 'Gandalf folds what still matters into its own files.' : 'Gandalf builds its own notes from them: to-dos, decisions, `standards.md`.',
         gitLine,
         'You check the result before anything is committed.',
-        options.includes('keep-both') || tool ? heads : null,
+        cost,
       ],
-      line: `your files move to an archive folder, unchanged.${tool ? ` ${tool} would stop finding them.` : ''}`,
+      line: `your files move to an archive folder, unchanged.${cost ? ` ${cost}` : ''}`,
     },
     'keep-both': {
       title: TITLES['keep-both'],
       bullets: [
         `Your ${n} stay exactly as they are.`,
-        mixed ? "Gandalf's files stay next to them, as today." : 'Gandalf adds its own files next to them: `now.md` and the to-do and decision tables.',
-        "Gandalf reads your files but doesn't edit them.",
-        'You keep two sets of notes, and can still switch later.',
+        mixed ? "Gandalf's files stay next to them, as today." : 'Gandalf adds its own folders next to them, for to-dos, decisions and fixes.',
+        "Gandalf reads your files but doesn't edit, move or rename them.",
+        also || 'You keep two sets of notes, and can still switch later.',
         gitLine,
       ],
       line: mixed ? 'leave it as it is.' : 'your files stay as they are, and Gandalf adds its own next to them.',
     },
-    'not-now': { title: TITLES['not-now'], line: 'nothing changes.' },
+    'not-now': {
+      title: TITLES['not-now'],
+      bullets: ['Nothing changes in your memory bank.', 'Gandalf keeps its notes in the chat until you decide.', 'Back the folder up or put it in git first; then a switch is easy to undo.'],
+      line: 'nothing changes.',
+    },
   };
-  const others = [...options, ...(mixed ? [] : ['not-now'])].filter((c) => c !== pick);
+  const others = [...new Set([...options, ...(mixed ? [] : ['not-now'])])].filter((c) => c !== pick);
   const found = mixed ? `**Gandalf's memory bank is here, next to ${n} from another tool${style}.**` : `**Gandalf found a memory bank from another tool${style}: ${n}.**`;
   const lines = [found, '', `**Recommended: ${choices[pick].title}.** ${why}`, ...choices[pick].bullets.filter(Boolean).map((b) => `- ${b}`)];
   if (others.length) lines.push('', `**Other choice${others.length > 1 ? 's' : ''}**`, ...others.map((c) => `- **${choices[c].title}:** ${choices[c].line}`));
-  if (!git) lines.push('', "**Also:** these files aren't in git yet. Commit them with the code, or keep them on this machine only?");
+  if (!g) lines.push('', "**Also:** these files aren't in git yet. Commit them with the code, or keep them on this machine only?");
   lines.push('', 'Which one?');
   return lines.join('\n');
+}
+
+// Records the pick as a decision. Keep both lists the other tool's entries in `kept:`, which the hooks protect.
+function recordAdopt(bank, pick, dest, other, today) {
+  const title = pick === 'switch'
+    ? "Switched the earlier memory bank to Gandalf's layout; its files are kept unchanged"
+    : "Kept the other tool's memory bank files next to Gandalf's; Gandalf reads them, doesn't edit, move or rename them";
+  const existing = listItems(bank).find((it) => it.kind === 'decision' && it.meta.title === title && it.meta.status === 'accepted');
+  if (existing) {
+    if (pick === 'keep-both') {
+      const kept = [...new Set([...(existing.meta.kept || '').split(',').map((x) => x.trim()).filter(Boolean), ...other])].join(', ');
+      if (kept !== existing.meta.kept) fs.writeFileSync(existing.file, setField(existing.text, 'kept', kept));
+    }
+    return existing.file;
+  }
+  const links = pick === 'switch' ? [`${toPosix(path.relative(bank, dest))}/`] : [];
+  const extra = pick === 'keep-both' ? { kept: other.join(', ') } : {};
+  return newItem(bank, 'decision', title, { why: "The user's pick when Gandalf adopted the bank", links, today, extra });
 }
 
 function adopt(root, pick, mode, today) {
@@ -684,28 +989,36 @@ function adopt(root, pick, mode, today) {
     console.log(`memory-bank: ${BANK}/ is already Gandalf's; nothing to adopt.`);
     return 0;
   }
+  if (s.layout === 'tables') return tablesStop();
   if (mode && mode !== 'commit' && mode !== 'ignore') throw new Error(`--git must be commit or ignore, not "${mode}"`);
   const bank = path.join(root, BANK);
   const rel = (f) => toPosix(path.relative(root, f));
   const theirs = s.other.flatMap((name) => contents(path.join(bank, name)));
   const count = theirs.filter((f) => !NOISE.has(path.basename(f))).length;
-  const tracked = trackedFiles(root);
-  const inGit = theirs.some((f) => tracked.has(rel(f)));
+  const inGitFiles = trackedFiles(root);
   // Adopting keeps the bank in or out of git as it is today. Only files git has never seen need the user's answer.
-  let found = inGit ? 'commit' : ignored(root) ? 'ignore' : null;
-  if (!found && s.state === 'mixed') found = gitMode(root);
-  const wired = wiredBy(root, s.other.filter((name) => name.includes('.')));
+  let found = null;
+  if (bankIsLink(root)) found = 'link';
+  else if (theirs.some((f) => inGitFiles.has(rel(f)))) found = 'commit';
+  else if (ignored(root)) found = 'ignore';
+  else if (s.state === 'mixed') found = gitState(root);
+  const { signals, wired } = usage(root, s, theirs, found, today);
   const options = s.clashes.length ? ['switch'] : ['switch', 'keep-both'];
-  const recommended = s.clashes.length || !wired.length ? 'switch' : 'keep-both';
+  const safe = found === 'commit';
+  const recommended = s.clashes.length ? (safe ? 'switch' : 'not-now') : signals.length ? 'keep-both' : 'switch';
   const these = s.state === 'mixed' ? 'those' : 'these';
-  let why = `Nothing in this repo is set up to use ${these} files anymore, so one place to look is simpler.`;
-  if (s.clashes.length) why = `Your \`${s.clashes[0]}\` is in another format, so the two can't share the folder.`;
-  else if (wired.length) why = wired[0].tool ? `${wired[0].tool} is still set up to use ${these} files (\`${wired[0].file}\`).` : `Your \`${wired[0].file}\` still tells agents to use ${these} files.`;
-  const dest = archiveDir(bank, today);
+  const reasons = signals.map((sig) => reason(sig, these));
+  let why = `Nothing in this repo uses ${these} files anymore, and git can undo a switch.`;
+  if (s.clashes.length) why = `Your \`${s.clashes[0]}\` has another shape, so the two can't share the folder.${safe ? '' : ' Git also couldn\'t undo a switch here.'}`;
+  else if (reasons.length) why = reasons[0].long;
+  const rest = s.clashes.length ? reasons : reasons.slice(1);
+  const also = rest.length ? `Also: ${rest.slice(0, 3).map((r) => r.short).join('; ')}.` : null;
+  const tool = wired.length ? capital(wired[0].tool || `your ${wired[0].file}`) : null;
+  const cost = found === 'link' ? 'Every project that shares that folder would see the change.' : !safe ? "Git couldn't undo it here." : tool ? `${tool} would stop finding them.` : null;
+  const dest = archiveDir(bank, ARCHIVED, today);
 
   if (!pick) {
-    const days = inGit ? daysSinceChange(root, s.other.map((name) => `${BANK}/${name}`), today) : null;
-    console.log(card({ s, pick: recommended, why, options, count, dest: rel(dest), git: found, wired, days }));
+    console.log(card({ s, pick: recommended, why, also, options, count, dest: rel(dest), git: found, cost }));
     const flag = found ? '' : ' --git commit|ignore';
     console.error('\nmemory-bank: show the user the card above as it is, and wait for their pick. Nothing has changed.');
     for (const c of options) console.error(`  ${(c === 'switch' && s.state === 'mixed' ? 'Switch fully to Gandalf' : TITLES[c]).padEnd(24)}-> adopt ${c}${flag}`);
@@ -718,11 +1031,12 @@ function adopt(root, pick, mode, today) {
     return 2;
   }
   if (!options.includes(pick)) {
-    console.error(`memory-bank: keep-both can't work here: ${s.clashes.join(', ')} ${s.clashes.length === 1 ? 'uses' : 'use'} Gandalf's table names in another format. Nothing was changed.`);
+    console.error(`memory-bank: keep-both can't work here: ${s.clashes.join(', ')} ${s.clashes.length === 1 ? 'uses' : 'use'} Gandalf's names in another shape. Nothing was changed.`);
     return 2;
   }
-  if (mode && found && mode !== found) {
-    console.error(`memory-bank: ${BANK}/ is ${found === 'commit' ? 'in git' : 'kept out of git'} today, and adopting keeps it that way. Nothing was changed.`);
+  if (mode && found && (found === 'link' ? mode === 'commit' : mode !== found)) {
+    const now = { commit: 'in git', ignore: 'kept out of git', link: 'a link to a folder outside this repo' }[found];
+    console.error(`memory-bank: ${BANK} is ${now} today, and adopting keeps it that way. Nothing was changed.`);
     console.error("Changing that is a separate step; take it only with the user's yes.");
     return 2;
   }
@@ -741,7 +1055,7 @@ function adopt(root, pick, mode, today) {
   const before = new Map(theirs.map((f) => [f, fingerprint(f)]));
   if (pick === 'switch') {
     const moves = theirs.map((f) => [f, path.join(dest, path.relative(bank, f))]);
-    for (const [from, to] of moves) move(root, rel(from), rel(to), tracked.has(rel(from)));
+    for (const [from, to] of moves) move(root, rel(from), rel(to), inGitFiles.has(rel(from)));
     const lost = moves.filter(([from, to]) => present(from) || !present(to) || fingerprint(to) !== before.get(from));
     if (lost.length) {
       console.error(`memory-bank: ${lost.length} file(s) didn't arrive unchanged in ${rel(dest)}/: ${listNames(lost.map(([f]) => rel(f)))}.`);
@@ -753,9 +1067,7 @@ function adopt(root, pick, mode, today) {
   const why1 = found ? 'Kept as it was when Gandalf adopted the bank' : "The user's choice at setup";
   const code = init(root, choice, today, { why: why1, adopting: true });
   if (code) return code;
-  const id = pick === 'switch'
-    ? addDecision(bank, "Switched the earlier memory bank to Gandalf's layout; its files are kept unchanged", "The user's pick when Gandalf adopted the bank", `[originals](${toPosix(path.relative(bank, dest))}/)`, today)
-    : addDecision(bank, "Kept the other tool's memory bank files next to Gandalf's; Gandalf reads them, doesn't edit them", "The user's pick when Gandalf adopted the bank", '', today);
+  const record = rel(recordAdopt(bank, pick, dest, s.other, today));
 
   if (pick === 'keep-both') {
     const changed = theirs.filter((f) => !present(f) || fingerprint(f) !== before.get(f));
@@ -763,31 +1075,34 @@ function adopt(root, pick, mode, today) {
       console.error(`memory-bank: ${listNames(changed.map(rel))} changed during adopt. Tell the user.`);
       return 1;
     }
-    console.log(`\nmemory-bank: added Gandalf's files next to ${count} file(s) from the other tool and left those unchanged. Recorded as ${id}.`);
-    console.log(`Next: write now.md from ${s.other.includes('activeContext.md') ? 'activeContext.md' : 'their current notes'}, and add rows for the open work and decisions you find there.`);
-    console.log("Don't edit their files. Run check, show the user the diff, and wait for their OK before committing.");
+    console.log(`\nmemory-bank: added Gandalf's files next to ${count} file(s) from the other tool and left those unchanged. Recorded in ${record}.`);
+    console.log(`Next: write your now file from ${s.other.includes('activeContext.md') ? 'activeContext.md' : 'their current notes'}, and add items for the open work and decisions you find there.`);
+    console.log("Don't edit, move or rename their files, or rewrite links to them, without a fresh yes from the user. Run check, show the user the diff, and wait for their OK before committing.");
     return 0;
   }
-  console.log(`\nmemory-bank: moved ${theirs.length} file(s) to ${rel(dest)}/ and checked that each arrived unchanged. Recorded as ${id}.`);
+  console.log(`\nmemory-bank: moved ${theirs.length} file(s) to ${rel(dest)}/ and checked that each arrived unchanged. Recorded in ${record}.`);
+  if (choice !== 'commit') console.log(`Git can't undo this here. To undo by hand: move the files in ${rel(dest)}/ back to ${BANK}/.`);
   console.log(`\nNext, fill Gandalf's files from the originals in ${rel(dest)}/:`);
-  for (const name of s.other) console.log(`  ${name} -> ${OTHER_TOOL.get(name) || 'link it from the row it supports, or leave it in the archive'}`);
-  console.log("Write `confirm` in a row's Why where you guessed. Run check, show the user the diff, and wait for their OK before committing.");
-  let refs = '';
-  try {
-    const names = s.other.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    refs = execFileSync('git', ['grep', '-n', '-I', '-E', `${BANK}/(${names})`, '--', '.', `:!${BANK}/archive`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { /* no matches or not a git repo */ }
+  for (const name of s.other) console.log(`  ${name} -> ${OTHER_TOOL.get(name) || 'link it from the item it supports, or leave it in the archive'}`);
+  console.log("Write `confirm` in an item's Why where you guessed. Run check, show the user the diff, and wait for their OK before committing.");
+  const names = s.other.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const refs = git(root, ['grep', '-n', '-I', '-E', `${BANK}/(${names})`, '--', '.', `:!${BANK}/archive`]).stdout || '';
   if (refs.trim()) console.log(`\nStill pointing at the old paths (update these):\n${refs.trim()}`);
   if (wired.length) console.log(`\n${wired.map((w) => w.file).join(', ')} still tell${wired.length === 1 ? 's' : ''} a tool to use the old files. Tell the user; change ${wired.length === 1 ? 'it' : 'them'} only with their yes.`);
   return 0;
 }
 
+// ---------- command line ----------
+
 function main(argv) {
   const [cmd, ...rest] = argv;
+  const valued = ['--dir', '--git', '--days', '--today', '--user', '--status', '--owner', '--why', '--link'];
   const opt = (name, fallback) => {
     const i = rest.indexOf(name);
-    return i > -1 && rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : fallback;
+    return i > -1 && rest[i + 1] !== undefined && !rest[i + 1].startsWith('--') ? rest[i + 1] : fallback;
   };
+  const all = (name) => rest.flatMap((a, i) => (a === name && rest[i + 1] !== undefined ? [rest[i + 1]] : []));
+  const words = rest.filter((a, i) => !a.startsWith('--') && !valued.includes(rest[i - 1]));
   const root = path.resolve(opt('--dir', process.cwd()));
   const days = Number(opt('--days', '14'));
   const today = opt('--today', new Date().toISOString().slice(0, 10));
@@ -795,25 +1110,30 @@ function main(argv) {
     console.error('memory-bank: --today must be YYYY-MM-DD and --days a number >= 0.');
     return 2;
   }
+  const user = opt('--user');
   try {
-    if (cmd === 'init') return init(root, opt('--git'), today);
-    if (cmd === 'next') return next(root, rest[0]);
+    if (cmd === 'init') return init(root, opt('--git'), today, { user });
+    if (cmd === 'new') return newCmd(root, words[0], words.slice(1).join(' '), { status: opt('--status'), owner: opt('--owner', ''), why: opt('--why', ''), links: all('--link'), today });
+    if (cmd === 'now') return nowCmd(root, user);
+    if (cmd === 'index') return index(root);
     if (cmd === 'check') return check(root);
     if (cmd === 'archive') return archive(root, days, today);
     if (cmd === 'migrate') return migrate(root, opt('--git'), rest.includes('--untrack'), rest.includes('--other-docs'), today);
-    if (cmd === 'adopt') {
-      const valued = ['--dir', '--git', '--days', '--today'];
-      const words = rest.filter((a, i) => !a.startsWith('--') && !valued.includes(rest[i - 1]));
-      return adopt(root, words[0] || null, opt('--git'), today);
-    }
+    if (cmd === 'adopt') return adopt(root, words[0] || null, opt('--git'), today);
+    if (cmd === 'upgrade') return require('./memory-bank-upgrade.js').upgrade(root, words[0] || null, today, user);
   } catch (e) {
     console.error(`memory-bank: ${e.message}`);
     return 2;
   }
-  console.error('Usage: node memory-bank.js <init|adopt [switch|keep-both]|next D|T|P|archive|check|migrate> [--dir <repo>] [--git commit|ignore] [--untrack] [--other-docs] [--days 14] [--today YYYY-MM-DD]');
+  console.error('Usage: node memory-bank.js <init|new decision|todo|patch <title>|now|index|archive|check|adopt [switch|keep-both]|migrate|upgrade [split]> [--dir <repo>] [--git commit|ignore] [--untrack] [--other-docs] [--days 14] [--today YYYY-MM-DD] [--user <name>]');
   return 2;
 }
 
-module.exports = { parseTable, renderTable, rewriteLinks, survey, main, COLUMNS, TABLES, LAYOUT };
+// Shared with memory-bank-upgrade.js and the hooks, which read the bank the same way this script does.
+module.exports = {
+  BANK, KINDS, LAYOUT, FOCUS_TEXT,
+  survey, me, parseItem, setField, listItems, newItem, rewriteLinks, liveMd, writeIndex, init,
+  trackedFiles, move, fingerprint, archiveDir, present, isFile, readHead, main,
+};
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));

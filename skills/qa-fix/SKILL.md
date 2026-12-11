@@ -15,7 +15,7 @@ phase: qa
 5. **Failing test first** that captures the bug at the highest sensible level (`superpowers:test-driven-development`).
 6. **Fix** the cause, not the symptom. Keep the change minimal. Search for the same pattern elsewhere and list other instances.
 7. **Verify** with `superpowers:verification-before-completion`: the new test, the suite, and the original repro steps.
-8. **Write the QA note:** root cause in one paragraph, what changed, retest steps, regression areas to re-check, and the build or PR that contains the fix. Save it as `memory-bank/qa/P-NNN-<slug>.md` and track the fix as a `patches.md` row (`gandalf:memory`). Other instances you found become their own rows.
+8. **Write the QA note:** root cause in one paragraph, what changed, retest steps, regression areas to re-check, and the build or PR that contains the fix. Save it as `memory-bank/qa/YYYY-MM-DD-<slug>.md` and track the fix as a patch item that links it (`gandalf:memory`'s `new patch`). Other instances you found become their own patches.
 
 ## Rules
 

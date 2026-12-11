@@ -33,6 +33,34 @@ const RULES = [
   { id: 'gh-remote', decision: 'ask', re: /\bgh\s+(pr\s+merge|pr\s+review\b[^|;&\n]*\s--approve|repo\s+(delete|edit|rename|archive)|release\s+delete|api\b[^|;&\n]*\s(-X|--method)[\s=]*['"]?(DELETE|PUT|PATCH)\b|api\s+graphql\b[^|;&\n]*\bmutation\b)/i, reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
 ];
 
+// Shell steps that move, rename, delete or rewrite files in place.
+const MUTATES = /\b(?:git\s+(?:mv|rm)|mv|rm|rmdir|rename|unlink|truncate)\s|\bsed\s+(?:[^|;&]*\s)?-[a-zA-Z]*i|\bsed\s+[^|;&]*--in-place|\bperl\s+-[a-zA-Z]*i|--remove-source-files|\bfind\b[^|;&]*\s-(?:delete|exec\s+(?:git\s+)?(?:mv|rm))\b/;
+// A redirect that overwrites or appends to a file under memory-bank/.
+const REDIRECT = />>?\s*["']?(\.\/)?memory-bank\//;
+const KEEP_BOTH = { id: 'memory-bank-keep-both', decision: 'ask' };
+const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Keep both means the other tool's files in memory-bank/ stay as they are. A command that moves, renames, deletes
+// or rewrites one of them, or the whole bank, needs a fresh yes. Returns what it would touch, or null.
+function touchesKept(cmd, dir) {
+  if (!dir || !cmd.includes('memory-bank') || !(MUTATES.test(cmd) || REDIRECT.test(cmd))) return null;
+  let s;
+  try {
+    s = require(path.join(__dirname, '..', '..', 'skills', 'memory', 'memory-bank.js')).survey(dir);
+  } catch {
+    return null;
+  }
+  if (s.state !== 'mixed') return null;
+  // The whole bank as an argument (not just `cd memory-bank`) takes the kept files with it.
+  const whole = [...cmd.matchAll(/(^|[\s"'=])(\.\/)?memory-bank\/?(?=$|[\s"';|&)])/g)].some((m) => !/\bcd\s+["']?$/.test(cmd.slice(0, m.index + m[1].length)));
+  if (whole && MUTATES.test(cmd)) return 'memory-bank/';
+  const inside = /\bcd\s+["']?(\.\/)?memory-bank\b/.test(cmd);
+  const redirected = (name) => new RegExp(`>>?\\s*["']?(\\./)?memory-bank/${escape(name)}`).test(cmd);
+  const named = (name) => cmd.includes(`memory-bank/${name}`) || (inside && new RegExp(`(^|[\\s/"'])${escape(name)}($|[\\s/"';|&])`).test(cmd));
+  const hit = s.other.find((name) => (MUTATES.test(cmd) && named(name)) || redirected(name));
+  return hit ? `memory-bank/${hit}` : null;
+}
+
 // The branch checked out in the repo that holds `start`, read from .git/HEAD (linked worktrees too).
 // null when there's no repo, HEAD is detached, or anything looks odd: never guess.
 function currentBranch(start) {
@@ -112,5 +140,7 @@ safe(() => {
   const plain = cmd.replace(GIT_OPTIONS, 'git');
   const pushList = pushes(cmd, dir);
   const hits = RULES.filter((rule) => !disabled(rule.id) && (rule.re ? rule.re.test(plain) : pushList.some(rule.push))).map((rule) => ({ rule, reason: rule.reason }));
+  const kept = !disabled(KEEP_BOTH.id) && touchesKept(cmd, dir);
+  if (kept) hits.push({ rule: KEEP_BOTH, reason: `This changes ${kept}, which holds the other tool's memory bank files the user chose to keep as they are (Keep both). Ask the user before you move, rename, delete or rewrite them.` });
   verdict(h, 'shell', hits);
 });

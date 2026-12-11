@@ -6,7 +6,7 @@ phase: shape
 
 # Scope a feature
 
-Output: `memory-bank/specs/YYYY-MM-DD-<slug>.md` from `spec-template.md` next to this file, plus a `todo.md` row that links it (`gandalf:memory`).
+Output: `memory-bank/specs/YYYY-MM-DD-<slug>.md` from `spec-template.md` next to this file, plus a to-do item that links it (`gandalf:memory`'s `new todo`).
 
 ## Steps
 

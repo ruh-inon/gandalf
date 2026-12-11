@@ -6,7 +6,7 @@ phase: design
 
 # Design
 
-Output: `memory-bank/design/YYYY-MM-DD-<slug>.md` from `design-template.md` next to this file. Once agreed, the recommendation gets a `decisions.md` row that links the note (`gandalf:memory`). For a big or contested decision, get a second opinion from the architect reviewer in a fresh-context subagent (the `gandalf:architect` agent; in Codex, brief a subagent with `../../agents/architect.md`) and reconcile.
+Output: `memory-bank/design/YYYY-MM-DD-<slug>.md` from `design-template.md` next to this file. Once agreed, the recommendation gets a decision item that links the note (`gandalf:memory`'s `new decision`). For a big or contested decision, get a second opinion from the architect reviewer in a fresh-context subagent (the `gandalf:architect` agent; in Codex, brief a subagent with `../../agents/architect.md`) and reconcile.
 
 ## Steps
 

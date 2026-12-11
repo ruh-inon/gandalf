@@ -1,6 +1,6 @@
 # 0004. Adopt another tool's memory bank only on the user's pick
 
-- Status: Accepted
+- Status: Accepted. Amended by [ADR 0005](0005-memory-bank-one-file-per-item.md): what counts as "in use", no Switch git can't undo, and Keep both is enforced.
 - Date: 2026-12-02
 - Links: [ADR 0002](0002-memory-bank-replaces-docs.md), `skills/memory/memory-bank.js` (`adopt`, `migrate`), `hooks/scripts/guard-edit.js`, `hooks/scripts/session-start.js`
 

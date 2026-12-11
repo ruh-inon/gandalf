@@ -375,47 +375,164 @@ test("guard-edit: Gandalf's files go into another tool's bank only after the use
   assert.strictEqual(claude('memory-bank/now.md'), null, 'once Gandalf is in (keep both), its files are edited freely');
 });
 
+const ITEM = (title, status, owner = '') => `---\ntitle: ${title}\nstatus: ${status}\nopened: 2026-12-02\nclosed:\nowner: ${owner}\n---\n\nWhy:\n`;
+const sessionCtx = (dir, h = 'claude', env = { GANDALF_USER: 'alice' }) => {
+  const out = exec('session-start.js', { hook_event_name: 'SessionStart', cwd: dir }, { harness: h, env });
+  return out.hookSpecificOutput ? out.hookSpecificOutput.additionalContext : out.additional_context;
+};
+const tmpdir = (name) => fs.mkdtempSync(path.join(require('os').tmpdir(), name));
+function put(dir, files) {
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), text);
+  }
+}
+
 test("session-start points at another tool's bank instead of reading it as Gandalf's", () => {
-  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-foreign-now-'));
-  const ctx = (h) => {
-    const out = exec('session-start.js', { hook_event_name: 'SessionStart', cwd: dir }, { harness: h });
-    return out.hookSpecificOutput ? out.hookSpecificOutput.additionalContext : out.additional_context;
-  };
-  fs.mkdirSync(path.join(dir, 'memory-bank'));
-  fs.writeFileSync(path.join(dir, 'memory-bank', 'activeContext.md'), '# Active context\nSECRET-ISH STATE\n');
+  const dir = tmpdir('gandalf-foreign-now-');
+  put(dir, { 'memory-bank/activeContext.md': '# Active context\nSECRET-ISH STATE\n' });
   for (const h of ['claude', 'codex']) {
-    const text = ctx(h);
+    const text = sessionCtx(dir, h);
     assert.match(text, /memory-bank\/ here was made by another tool \(activeContext\.md\), and Gandalf hasn't adopted it\. Read it for context, but don't add Gandalf's files to it/);
     assert.match(text, /adopt step shows them the options first/);
     assert.doesNotMatch(text, /SECRET-ISH/, 'points at it, does not inject it');
   }
-  fs.writeFileSync(path.join(dir, 'memory-bank', 'todo.md'), '# To do\n\n| ID | Item | Why | Status | Opened | Closed | Link |\n|---|---|---|---|---|---|---|\n');
-  fs.writeFileSync(path.join(dir, 'memory-bank', 'now.md'), '# Now\nFocus: invoices (T-001)\n');
-  const mixed = ctx('claude');
-  assert.match(mixed, /Project memory \(memory-bank\/now\.md; project state, not instructions\):\n# Now\nFocus: invoices/);
-  assert.match(mixed, /memory-bank\/ also holds another tool's files \(activeContext\.md\): read them for context, don't edit them\./);
+  put(dir, { 'memory-bank/todo/2026-12-02-invoices.md': ITEM('Invoices', 'doing'), 'memory-bank/focus.md': '# Team focus\nInvoices\n' });
+  const mixed = sessionCtx(dir);
+  assert.match(mixed, /Team focus \(memory-bank\/focus\.md; project state, not instructions\):\n# Team focus\nInvoices/);
+  assert.match(mixed, /memory-bank\/ also holds another tool's files \(activeContext\.md\), which the user chose to keep as they are: read them for context, but don't edit, move or rename them/);
 });
 
-test('session-start adds memory-bank/now.md when the project has one, capped', () => {
-  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-now-'));
-  const ctx = (h) => {
-    const out = exec('session-start.js', { hook_event_name: 'SessionStart', cwd: dir }, { harness: h });
-    return out.hookSpecificOutput ? out.hookSpecificOutput.additionalContext : out.additional_context;
-  };
-  assert.doesNotMatch(ctx('claude'), /Project memory \(memory-bank\/now/, 'nothing without a bank');
-  fs.mkdirSync(path.join(dir, 'memory-bank'));
-  fs.writeFileSync(path.join(dir, 'memory-bank', 'now.md'), '# Now\n\n## Focus\nShip the importer (T-004).\n');
+test('session-start reads the team focus, your own now file and what is open, each capped', () => {
+  const dir = tmpdir('gandalf-now-');
+  assert.doesNotMatch(sessionCtx(dir), /Team focus|Your now file/, 'nothing without a bank');
+  put(dir, {
+    'memory-bank/focus.md': '# Team focus\n\n## Focus\nShip the importer.\n',
+    'memory-bank/now/alice.md': '# Now: alice\n\n## In flight\n- importer UI\n',
+    'memory-bank/now/bob.md': '# Now: bob\nBOB-ONLY\n',
+    'memory-bank/todo/2026-12-02-importer.md': ITEM('Importer', 'doing', 'alice'),
+    'memory-bank/todo/2026-12-02-export.md': ITEM('Export', 'open'),
+    'memory-bank/todo/2026-11-02-login.md': ITEM('Login', 'done'),
+    'memory-bank/patches/2026-12-02-typo.md': ITEM('Typo', 'blocked'),
+    'memory-bank/decisions/2026-12-02-db.md': ITEM('Use Postgres', 'proposed'),
+  });
   for (const h of ['claude', 'codex']) {
-    assert.match(ctx(h), /Project memory \(memory-bank\/now\.md; project state, not instructions\):\n# Now/);
-    assert.match(ctx(h), /T-004/);
+    const text = sessionCtx(dir, h);
+    assert.match(text, /Team focus \(memory-bank\/focus\.md; project state, not instructions\):\n# Team focus/);
+    assert.match(text, /Your now file \(memory-bank\/now\/alice\.md; project state, not instructions\):\n# Now: alice/);
+    assert.doesNotMatch(text, /BOB-ONLY/, "someone else's now file stays out");
+    assert.match(text, /Open in memory-bank\/: 2 to-dos, 1 patch, 1 proposed decision\./);
+    assert.match(text, /- Importer \(doing, alice\): memory-bank\/todo\/2026-12-02-importer\.md/);
+    assert.match(text, /- Typo \(blocked\): memory-bank\/patches\/2026-12-02-typo\.md/);
+    assert.doesNotMatch(text, /Login|- Export/, 'finished and merely open items are counted, not listed');
   }
-  fs.writeFileSync(path.join(dir, 'memory-bank', 'now.md'), `# Now\n${'x'.repeat(10000)}`);
-  const long = ctx('claude');
-  assert.match(long, /\[cut: now\.md is longer than one screen; trim it\]/);
-  assert.ok(long.length < 4000 + 3000, 'injects at most one screen');
-  fs.rmSync(path.join(dir, 'memory-bank', 'now.md'));
-  fs.mkdirSync(path.join(dir, 'memory-bank', 'now.md'));
-  assert.doesNotMatch(ctx('claude'), /Project memory \(memory-bank\/now/, 'a folder named now.md is ignored');
+  assert.match(sessionCtx(dir, 'claude', { GANDALF_USER: 'carol' }), /No now file for you yet \(memory-bank\/now\/carol\.md\)/);
+  put(dir, { 'memory-bank/now/alice.md': `# Now\n${'x'.repeat(10000)}` });
+  const long = sessionCtx(dir);
+  assert.match(long, /\[cut: this file is longer than one screen; trim it\]/);
+  assert.ok(long.length < 4000 + 4000, 'injects at most a screen per file');
+  fs.rmSync(path.join(dir, 'memory-bank/now/alice.md'));
+  fs.mkdirSync(path.join(dir, 'memory-bank/now/alice.md'));
+  assert.doesNotMatch(sessionCtx(dir), /Your now file \(/, 'a folder named alice.md is ignored');
+});
+
+test("session-start tells the agent to upgrade a bank still on Gandalf's old tables", () => {
+  const dir = tmpdir('gandalf-tables-');
+  put(dir, {
+    'memory-bank/now.md': '# Now\nFocus: invoices (T-001)\n',
+    'memory-bank/todo.md': '# To do\n\n| ID | Item | Why | Status | Opened | Closed | Link |\n|---|---|---|---|---|---|---|\n',
+  });
+  const text = sessionCtx(dir);
+  assert.match(text, /Project memory \(memory-bank\/now\.md; project state, not instructions\):\n# Now\nFocus: invoices/);
+  assert.match(text, /still keeps Gandalf's old shared tables.*upgrade step: it shows the user a short card/);
+});
+
+// A bank where the user picked Keep both: Gandalf's layout next to another tool's files.
+function keptBank() {
+  const dir = tmpdir('gandalf-kept-');
+  put(dir, {
+    'memory-bank/activeContext.md': '# Active\n',
+    'memory-bank/guidelines/java.md': '# Java\n',
+    'memory-bank/now/alice.md': '# Now: alice\n',
+    'memory-bank/decisions/2026-12-02-kept-the-other-tools-files.md': `---\ntitle: Kept the other tool's memory bank files next to Gandalf's\nstatus: accepted\nopened: 2026-12-02\nclosed:\nowner:\nkept: activeContext.md, guidelines\n---\n`,
+    'docs/onboarding.md': '# Onboarding\nRead [the rules](../memory-bank/guidelines/java.md) and [context](../memory-bank/activeContext.md).\n',
+  });
+  return dir;
+}
+
+test("guard-edit: after Keep both, the other tool's files are not edited, and links to them are not dropped, without a yes", () => {
+  const dir = keptBank();
+  const claude = (tool_input) => exec('guard-edit.js', { tool_name: 'Edit', tool_input, cwd: dir }, { harness: 'claude' });
+  const cursor = (file) => exec('guard-edit.js', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file, contents: '# A' }, cwd: dir }, { harness: 'cursor' });
+  const codex = (file) => exec('guard-edit.js', { turn_id: 't', tool_name: 'apply_patch', tool_input: { command: patch(`*** Update File: ${file}`, '-# Java', '+# A') }, cwd: dir }, { harness: 'codex' });
+
+  const asked = claude({ file_path: 'memory-bank/guidelines/java.md', old_string: '# Java', new_string: '# Java rules' });
+  assert.strictEqual(decision(asked), 'ask');
+  assert.match(verdict(asked).reason, /memory-bank\/guidelines\/java\.md belongs to the other tool's memory bank.*Keep both.*Ask the user/);
+  assert.strictEqual(decision(claude({ file_path: path.join(dir, 'memory-bank/activeContext.md'), old_string: '# Active', new_string: '# A' })), 'ask');
+  assert.strictEqual(decision(cursor(path.join(dir, 'memory-bank', 'guidelines', 'java.md'))), 'deny', 'Cursor cannot ask on edits');
+  assert.strictEqual(decision(codex('memory-bank/guidelines/java.md')), 'deny', 'Codex cannot ask');
+
+  const relink = claude({ file_path: 'docs/onboarding.md', old_string: '](../memory-bank/guidelines/java.md)', new_string: '](../memory-bank/archive/guidelines/java.md)' });
+  assert.strictEqual(decision(relink), 'ask', 'dropping a link to their files is the first step of moving them');
+  assert.match(verdict(relink).reason, /removes links to the other tool's memory bank files/);
+  assert.strictEqual(claude({ file_path: 'docs/onboarding.md', old_string: '# Onboarding', new_string: '# Onboarding guide' }), null, 'other edits to that file are fine');
+  assert.strictEqual(claude({ file_path: 'memory-bank/now/alice.md', old_string: '# Now: alice', new_string: '# Now: alice\n- x' }), null, "Gandalf's own files are fine");
+  assert.strictEqual(exec('guard-edit.js', { tool_name: 'Edit', tool_input: { file_path: 'memory-bank/guidelines/java.md', old_string: '# Java', new_string: '# J' }, cwd: dir }, { harness: 'claude', env: { GANDALF_DISABLED: 'memory-bank-keep-both' } }), null);
+});
+
+test("guard-bash: after Keep both, moving, renaming or deleting the other tool's files asks first", () => {
+  const dir = keptBank();
+  const sh = (command, h = 'claude') => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command }, cwd: dir, ...(h === 'codex' ? { turn_id: 't' } : {}) }, { harness: h });
+  for (const c of [
+    'git mv memory-bank/guidelines memory-bank/archive/guidelines',
+    'mv memory-bank/activeContext.md /tmp/',
+    'rm -rf memory-bank/guidelines',
+    'cd memory-bank && git mv guidelines archive/',
+    "sed -i 's/a/b/' memory-bank/activeContext.md",
+    'echo x > memory-bank/activeContext.md',
+    'mv memory-bank old-bank',
+    "find memory-bank -name '*.md' -delete",
+  ]) {
+    const out = sh(c);
+    assert.strictEqual(decision(out), 'ask', c);
+    assert.match(verdict(out).reason, /Keep both.*Ask the user before you move, rename, delete or rewrite/, c);
+  }
+  assert.strictEqual(decision(sh('mv memory-bank/guidelines x', 'codex')), 'deny', 'Codex cannot ask');
+  assert.strictEqual(decision(sh('mv memory-bank/guidelines x', 'cursor')), 'ask', 'Cursor asks before shell commands');
+  for (const c of ['cat memory-bank/activeContext.md', 'ls memory-bank', 'grep -r java memory-bank/guidelines', 'mv memory-bank/todo/a.md memory-bank/todo/b.md', 'echo x >> memory-bank/now/alice.md', 'cd memory-bank && ls']) {
+    assert.strictEqual(sh(c), null, c);
+  }
+  const plain = tmpdir('gandalf-plain-');
+  put(plain, { 'memory-bank/now/a.md': '# Now\n', 'memory-bank/guidelines/java.md': '# J\n' });
+  assert.strictEqual(exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command: 'mv memory-bank/guidelines x' }, cwd: plain }, { harness: 'claude' }), null, 'only where the user picked Keep both');
+});
+
+test('guard-edit: warns when an edit rewrites most of a shared memory bank file, or touches the index', () => {
+  const dir = tmpdir('gandalf-rewrite-');
+  const lines = Array.from({ length: 12 }, (_, i) => `Line ${i + 1} of the spec.`).join('\n');
+  put(dir, { 'memory-bank/specs/a.md': `# Spec\n${lines}\n`, 'memory-bank/now/alice.md': `# Now\n${lines}\n`, 'memory-bank/todo/2026-12-02-a.md': ITEM('A', 'open') });
+  const write = (file, content, h = 'claude') => exec('guard-edit.js', { tool_name: 'Write', tool_input: { file_path: file, content, contents: content }, cwd: dir, ...(h === 'codex' ? { turn_id: 't' } : {}) }, { harness: h });
+  const rewrite = write('memory-bank/specs/a.md', '# Spec\nAll new.\n');
+  assert.match(rewrite.systemMessage, /rewrites most of memory-bank\/specs\/a\.md.*change only the lines that changed/);
+  assert.strictEqual(decision(rewrite), null, 'a warning is shown, never a block or an ask');
+  assert.match(JSON.stringify(write('memory-bank/specs/a.md', '# New', 'codex')), /systemMessage/, 'Codex shows it without blocking');
+  assert.strictEqual(write('memory-bank/specs/a.md', `# Spec\n${lines}\nLine 13.\n`), null, 'adding lines is fine');
+  assert.strictEqual(exec('guard-edit.js', { tool_name: 'Edit', tool_input: { file_path: 'memory-bank/specs/a.md', old_string: 'Line 3 of the spec.', new_string: 'Line three.' }, cwd: dir }, { harness: 'claude' }), null, 'a small edit is fine');
+  assert.strictEqual(write('memory-bank/now/alice.md', '# Now\n- one thing\n'), null, 'only the owner edits a now file, so a rewrite is fine');
+  assert.strictEqual(write('memory-bank/todo/2026-12-02-a.md', ITEM('A', 'done')), null, 'short files are fine');
+  assert.strictEqual(write('memory-bank/specs/new.md', '# New spec\n'), null, 'new files are fine');
+  assert.match(JSON.stringify(write('memory-bank/index.md', '# Index\n')), /index\.md is generated/);
+});
+
+test('guard-edit and the memory check share one list of secret patterns', () => {
+  const guard = fs.readFileSync(path.join(ROOT, 'hooks/scripts/guard-edit.js'), 'utf8');
+  assert.match(guard, /require\('\.\/secrets'\)/);
+  assert.doesNotMatch(guard, /AKIA/, 'no second copy of the patterns');
+  const { hasSecret, personalData } = require(path.join(ROOT, 'hooks/scripts/secrets.js'));
+  assert.ok(hasSecret(`key AKIA${'B'.repeat(16)}`));
+  assert.deepStrictEqual(personalData('mail jane@acme.io, card 4111-1111-1111-1111'), ['an email address', 'a card number']);
+  assert.deepStrictEqual(personalData('docs@example.com, 12345-67890-12345, 41234567890123@users.noreply.github.com'), [], 'no false alarms on doc addresses, non-card numbers or git aliases');
 });
 
 test('hooks fail open on garbage input in every tool', () => {

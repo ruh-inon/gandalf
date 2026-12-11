@@ -17,7 +17,7 @@ Goal: after this runs, every Gandalf skill knows where to read and write in this
 4. **Add the Gandalf block** from `agents-md-block.md` next to this file to the repo's `AGENTS.md`, which Codex, Cursor and Claude Code read. Claude Code skips `AGENTS.md` when a `CLAUDE.md` exists, so if there is one, make sure it has an `@AGENTS.md` line. Don't create a `CLAUDE.md` just for that. If an older Gandalf block sits in `CLAUDE.md`, move it into `AGENTS.md`. Fill in the real gate commands (build, test, lint) after checking they exist.
 5. **Offer team auto-install** for Claude Code: merge `project-settings.json` (next to this file) into the repo's `.claude/settings.json` so everyone who opens the repo is offered Gandalf and superpowers. Cursor teams enable it from the team marketplace; Codex users install it once per machine (see the Gandalf README).
 6. **Show the diff** and list every `(inferred - confirm)` item for the user to answer. Do not commit until they confirm.
-7. **Fill `now.md`** with what you learned (focus, open work you found) and run `gandalf:memory`'s `check`.
+7. **Fill the bank** with what you learned: your now file (`gandalf:memory`'s `now`), a draft `focus.md` for the lead to confirm, and a to-do or decision item for open work and decisions you found. Run `check`.
 
 ## Rules
 
