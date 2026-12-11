@@ -79,6 +79,7 @@ function fakeRepo(branch, { worktree = false } = {}) {
 const fakeToken = (prefix, length) => prefix + 'aB3dE5fG7h'.repeat(Math.ceil(length / 10)).slice(0, length);
 const KEY_HEADER = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
 const KEY_LINE = 'Zm9vYmFy'.repeat(8);
+const AWS_KEY = 'AKIA' + 'ABCDEFGHIJKLMNOP';
 
 // --- Claude Code ---------------------------------------------------------------
 const bash = (command, env) => exec('guard-bash.js', SHELL_INPUT.claude(command), { harness: 'claude', env });
@@ -227,7 +228,7 @@ test('claude guard-bash: rules can be disabled', () => {
 });
 
 test('claude guard-edit: secrets denied, env asks, lint config asks, normal passes', () => {
-  assert.strictEqual(decision(edit({ file_path: 'a.js', content: 'const k = "AKIAABCDEFGHIJKLMNOP";' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'a.js', content: `const k = "${AWS_KEY}";` })), 'deny');
   assert.strictEqual(decision(edit({ file_path: 'k.pem', content: `${KEY_HEADER}\n${KEY_LINE}\n` })), 'deny');
   assert.strictEqual(decision(edit({ file_path: '/r/.env', content: 'A=1' })), 'ask');
   assert.strictEqual(edit({ file_path: '/r/.env.example', content: 'A=' }), null);
@@ -236,10 +237,10 @@ test('claude guard-edit: secrets denied, env asks, lint config asks, normal pass
 });
 
 test('claude guard-edit: reads Edit, MultiEdit and NotebookEdit inputs, ignores the replaced text', () => {
-  assert.strictEqual(decision(edit({ file_path: 'a.js', old_string: 'x', new_string: 'AKIAABCDEFGHIJKLMNOP' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'a.js', old_string: 'x', new_string: AWS_KEY })), 'deny');
   assert.strictEqual(decision(edit({ file_path: 'a.js', edits: [{ old_string: 'x', new_string: fakeToken('ghp_', 36) }] })), 'deny');
   assert.strictEqual(decision(edit({ notebook_path: 'n.ipynb', new_source: fakeToken('sk-', 40) })), 'deny');
-  assert.strictEqual(edit({ file_path: 'a.js', old_string: 'AKIAABCDEFGHIJKLMNOP', new_string: 'process.env.KEY' }), null);
+  assert.strictEqual(edit({ file_path: 'a.js', old_string: AWS_KEY, new_string: 'process.env.KEY' }), null);
 });
 
 test('claude guard-edit: weakened-check asks only when a silencer or skip is new', () => {
@@ -289,7 +290,7 @@ test('cursor guard-bash: remote-repo rules, and a plain push from main uses the 
 });
 
 test('cursor guard-edit: preToolUse has no ask, so env edits deny and lint config warns', () => {
-  assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+  assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: AWS_KEY }).permission, 'deny');
   const env = cursorEdit({ file_path: '/r/.env.local', contents: 'A=1' });
   assert.strictEqual(env.permission, 'deny');
   assert.match(env.agent_message, /can't pause for a yes/);
@@ -306,7 +307,7 @@ test('cursor guard-edit: weakened-check warns through ask', () => {
 });
 
 test('cursor guard-edit: unknown edit tool fields are still scanned for secrets', () => {
-  assert.strictEqual(cursorEdit({ target_file: 'a.js', streamingContent: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+  assert.strictEqual(cursorEdit({ target_file: 'a.js', streamingContent: AWS_KEY }).permission, 'deny');
 });
 
 // --- Codex ---------------------------------------------------------------------
@@ -341,10 +342,10 @@ test('codex guard-bash: array commands are joined', () => {
 });
 
 test('codex guard-edit: apply_patch added lines and file headers are checked', () => {
-  assert.strictEqual(decision(codexPatch(patch('*** Add File: src/k.js', '+const k = "AKIAABCDEFGHIJKLMNOP";'))), 'deny');
+  assert.strictEqual(decision(codexPatch(patch('*** Add File: src/k.js', `+const k = "${AWS_KEY}";`))), 'deny');
   assert.strictEqual(decision(codexPatch(patch('*** Update File: .env', '@@', '-A=1', '+A=2'))), 'deny');
   assert.strictEqual(decision(codexPatch(patch('*** Update File: src/a.js', '*** Move to: .env.prod', '@@', '+B=1'))), 'deny');
-  assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', '-const k = "AKIAABCDEFGHIJKLMNOP";', '+const k = process.env.K;')), null, 'removed lines are not new content');
+  assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', `-const k = "${AWS_KEY}";`, '+const k = process.env.K;')), null, 'removed lines are not new content');
   assert.strictEqual(codexPatch(patch('*** Add File: src/ok.ts', '+export const a = 1;')), null);
 });
 
@@ -521,7 +522,7 @@ test('guard-edit: a key header with key material, and any token that looks rando
     `TLS_KEY="${KEY_HEADER} ${KEY_LINE} -----END PRIVATE KEY-----"`,
     `${KEY_HEADER.replace('PRIVATE', 'RSA PRIVATE')}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0011223344556677\n\n${KEY_LINE}`,
     `Docs: the block starts with ${KEY_HEADER}.\n\n${KEY_HEADER}\n${KEY_LINE}`,
-    'aws_access_key_id = AKIAABCDEFGHIJKLMNOP',
+    `aws_access_key_id = ${AWS_KEY}`,
     `aws_access_key_id = ${'AKIA' + 'IOSFODNN7EXAMPLX'}`,
     `token: ${fakeToken('ghp_', 36)}`,
     `OPENAI_API_KEY=${fakeToken('sk-', 40)}`,
@@ -544,12 +545,12 @@ test('secrets: stays fast on a large file full of headers and near-tokens', () =
 
 // --- One answer per call ---------------------------------------------------------
 test('the strictest rule wins when several match', () => {
-  const out = verdict(edit({ file_path: '/r/.env.local', content: 'KEY=AKIAABCDEFGHIJKLMNOP' }));
+  const out = verdict(edit({ file_path: '/r/.env.local', content: `KEY=${AWS_KEY}` }));
   assert.strictEqual(out.decision, 'deny', 'a secret in an env file is denied, not just asked');
   assert.doesNotMatch(out.reason, /Confirm first/, 'only the deny reasons are shown');
   const both = verdict(bash('git push --force origin main'));
   assert.strictEqual(both.decision, 'deny');
-  const multi = verdict(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+x', '*** Add File: k.js', '+AKIAABCDEFGHIJKLMNOP')));
+  const multi = verdict(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+x', '*** Add File: k.js', `+${AWS_KEY}`)));
   assert.strictEqual(multi.decision, 'deny', 'a later file in the same patch still counts');
 });
 

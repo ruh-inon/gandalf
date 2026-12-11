@@ -85,6 +85,50 @@ test('Cursor and Codex manifests point at real paths inside the plugin', () => {
   assert.strictEqual(codex.hooks, './hooks/hooks-codex.json', 'without it Codex would load the Claude hooks.json');
 });
 
+test('the Claude manifest carries what the plugin directory lists', () => {
+  // Claude's plugin directory builds the listing from these fields. Claude Code itself ignores them.
+  const m = json('.claude-plugin/plugin.json');
+  assert.strictEqual(m.displayName, 'Gandalf');
+  for (const k of ['homepage', 'documentationUrl', 'supportUrl']) {
+    assert.match(String(m[k]), /^https:\/\/github\.com\/ruh-inon\/gandalf(?:[/#]|$)/, `plugin.json ${k} is an https link into this repo`);
+  }
+  const doc = String(m.documentationUrl).match(/\/blob\/stable\/(.+)$/);
+  assert.ok(doc && fs.existsSync(path.join(ROOT, doc[1])), 'documentationUrl points at a file that ships on the stable branch');
+  // The directory takes the icon once, on the first save. A later release can't swap it, so it has to be right.
+  assert.match(String(m.icon), /^\.\/(?!.*\.\.)/, 'icon must start with ./ and stay inside the plugin');
+  const png = fs.readFileSync(path.join(ROOT, m.icon));
+  assert.strictEqual(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'icon is a PNG (the directory takes no SVG or WebP)');
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  assert.strictEqual(width, height, 'icon is square');
+  assert.ok(width >= 512 && width <= 2048, `icon is 512 to 2048 px a side, got ${width}`);
+  assert.ok(png.length < 2 * 1024 * 1024, 'icon is under 2 MB');
+});
+
+test("Gandalf's own scripts reach no network host, as the manifest declares", () => {
+  // The README and the directory listing both promise it. The manifest says it with an empty host list.
+  assert.deepStrictEqual(json('.claude-plugin/plugin.json').network, { hosts: [] }, 'plugin.json: "network.hosts" stays empty');
+  const offline = ['fs', 'path', 'os', 'crypto', 'child_process'];
+  const scripts = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      if (e.isDirectory()) walk(path.join(dir, e.name));
+      else if (e.name.endsWith('.js')) scripts.push(path.join(dir, e.name));
+    }
+  };
+  ['hooks', 'scripts', 'skills'].forEach(walk);
+  assert.ok(scripts.length >= 10, 'the hook, skill and build scripts were found');
+  for (const file of scripts) {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const [, mod] of src.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      assert.ok(mod.startsWith('.') || offline.includes(mod.replace(/^node:/, '')), `${file} loads ${mod}, which is not on the offline list`);
+    }
+    assert.doesNotMatch(src, /\bfetch\(|\bimport\(/, `${file} must not fetch, or load code at run time`);
+    for (const [, program] of src.matchAll(/\b(?:execFileSync|execFile|spawnSync|spawn)\(\s*['"]([^'"]+)['"]/g)) {
+      assert.strictEqual(program, 'git', `${file} starts ${program}; git is the only program these scripts start`);
+    }
+  }
+});
+
 test('user-invoked skills are user-invoked in every tool', () => {
   for (const dir of fs.readdirSync(path.join(ROOT, 'skills'))) {
     const manual = fm(path.join(ROOT, 'skills', dir, 'SKILL.md'))['disable-model-invocation'] === 'true';

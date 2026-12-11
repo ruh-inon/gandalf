@@ -1,6 +1,4 @@
-<p align="center">
-  <img src=".github/assets/hero.svg" alt="A grey-robed wizard on a white horse rides toward the sunrise, staff raised" width="100%">
-</p>
+![A grey-robed wizard on a white horse rides toward the sunrise, staff raised](.github/assets/hero.svg)
 
 <h1 align="center">Gandalf</h1>
 
@@ -59,9 +57,7 @@ Gandalf is a free add-on that gives your assistant the habits of a careful senio
 
 ## Start in three steps
 
-<p align="center">
-  <img src=".github/assets/quickstart.svg" alt="Step 1, once per computer: install, with as little as one command. Step 2, once per project: set up, and it asks before it creates anything. Step 3, every day: just ask in plain words, and Gandalf picks the steps." width="100%">
-</p>
+![Step 1, once per computer: install, with as little as one command. Step 2, once per project: set up, and it asks before it creates anything. Step 3, every day: just ask in plain words, and Gandalf picks the steps.](.github/assets/quickstart.svg)
 
 Before you start, you need three things:
 
@@ -133,6 +129,17 @@ The first line tells Codex where Gandalf lives. The other two install Gandalf an
 <br>
 
 Two steps: `claude plugin marketplace add ruh-inon/gandalf@stable`, then `claude plugin install gandalf@gandalf`. `claude --version` tells you which one you have.
+
+</details>
+
+<details>
+<summary>Added Gandalf from Claude's plugin directory?</summary>
+
+<br>
+
+Add **superpowers** from the directory too. It's the plugin Gandalf builds on, and the directory doesn't bring it along the way the command above does. Until superpowers is there, Claude Code keeps Gandalf switched off and tells you a dependency is missing.
+
+What loads depends on where you use it. Claude Code and Cowork load all of Gandalf: skills, reviewers and guards. Chat on claude.ai loads the skills only, so the guards and the reviewer agents don't run there.
 
 </details>
 
@@ -220,9 +227,7 @@ Not sure where to start? `workflow` is the front door: it maps your task to the 
 
 ## How it works
 
-<p align="center">
-  <img src=".github/assets/workflow.svg" alt="Two things are always on, in every step: Gandalf asks before it guesses, and guards check every command and file edit. Under them are five steps: Shape (grill), Plan (scope), Build (test first), Review (code-review) and Ship (deploy-check). The floor guard runs at Review and Ship. Every step reads and writes the memory bank." width="100%">
-</p>
+![Two things are always on, in every step: Gandalf asks before it guesses, and guards check every command and file edit. Under them are five steps: Shape (grill), Plan (scope), Build (test first), Review (code-review) and Ship (deploy-check). The floor guard runs at Review and Ship. Every step reads and writes the memory bank.](.github/assets/workflow.svg)
 
 - **It asks first, in every step.** Before a task, and whenever a decision is yours, you get short questions with options. It doesn't act on its own pick until you answer.
 - **Five steps, sized to the risk.** A typo fix goes straight to a light review. A risky feature gets every step, plus design, a threat model and QA.
@@ -420,11 +425,11 @@ The [user guide](GUIDE.md#4-what-the-guards-do) lists every rule by name.
 
 **Does it cost anything?** Gandalf is free and [MIT licensed](LICENSE). You pay for your AI tool as before. A change that's planned, tested and reviewed uses more of your AI plan than a quick guess does. That's why small tasks take the short road, and why `delegate` can hand the routine typing to a cheaper model.
 
-**Is it safe to install?** A fair question for any plugin, because plugins can run scripts on your computer. Gandalf is text files plus a few small scripts. The scripts have no dependencies, never use the network, and are plain JavaScript you can read: the guards live in [`hooks/scripts/`](hooks/scripts). There's no account, no server and no tracking. Your AI tool talks to its provider exactly as it did before.
+**Is it safe to install?** A fair question for any plugin, because plugins can run scripts on your computer. Gandalf is text files plus a few small scripts. Three run by themselves: one loads Gandalf's rules and your project's memory notes when a session starts, and two check each command and file edit before it runs. The rest run only when a skill needs them: they read your code, keep the memory bank's files in order, and call `git` for local facts and file moves, never to push or fetch. The scripts have no dependencies, never use the network, and are plain JavaScript you can read: the guards live in [`hooks/scripts/`](hooks/scripts). There's no account, no server and no tracking: Gandalf sends no data anywhere. Your AI tool talks to its provider exactly as it did before.
 
 **Does it work with my language?** Yes. The core doesn't care about language or framework: it reads how your project is built and follows that. Java and Spring Boot get an extra review pack.
 
-**Why do I see a second plugin called superpowers?** Gandalf builds on it for planning, test-first building and debugging. In Claude Code it arrives with Gandalf; in Cursor and Codex you add it during install. Either way, you keep working through Gandalf.
+**Why do I see a second plugin called superpowers?** Gandalf builds on it for planning, test-first building and debugging. With the Claude Code install command it arrives with Gandalf; in Cursor and Codex, or from Claude's plugin directory, you add it yourself. Either way, you keep working through Gandalf.
 
 **How do I remove it?**
 
@@ -439,6 +444,7 @@ The files setup made in your project (`memory-bank/`, the Gandalf section in `AG
 | Problem | Try this |
 |---|---|
 | Nothing changed after installing | Start a new session. In Claude Code, `/reload-plugins` does it without a restart. |
+| Claude Code says a dependency is missing | Add superpowers too. That happens when Gandalf came from Claude's plugin directory: see [Install](#install). |
 | A skill doesn't start by itself | Call it by name. |
 | It asks more than you'd like | Reply "yes" to take its picks, or say "go with your picks" for the rest of the task. |
 | It guessed instead of asking | Say "grill me on this first". If it keeps happening, run `retro`. |
@@ -535,11 +541,11 @@ superpowers is pinned to one release in both marketplace files (`ref` for the ta
 <br>
 
 ```
-.claude-plugin/   Claude Code manifest + marketplace (lists gandalf and its dependency)
+.claude-plugin/   Claude Code manifest + marketplace (lists gandalf and its dependency), listing icon
 .cursor-plugin/   Cursor manifest
 .codex-plugin/    Codex manifest
 .agents/plugins/  Codex marketplace (lists gandalf and its dependency)
-.github/          CI, issue and PR templates, README images (assets/)
+.github/          CI, issue and PR templates, README images and the icon's source (assets/)
 skills/           one folder per skill: SKILL.md, plus its template or script
 agents/           architect, security-, standards-, spec-, test-, java-spring-hexagonal-reviewer
 hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
@@ -559,4 +565,4 @@ Found a security issue? Please report it privately: [SECURITY.md](SECURITY.md). 
 
 ## Credits and license
 
-Gandalf is [MIT licensed](LICENSE). It builds on [obra/superpowers](https://github.com/obra/superpowers), installed alongside as a dependency, and borrows practices from mattpocock/skills, addyosmani/agent-skills and cursor/plugins pstack, all MIT ([ADR 0001](docs/adr/0001-borrow-practices-not-packs.md)). See [NOTICE](NOTICE) for what came from where. The illustrations in `.github/assets/` are original artwork made for this repo.
+Gandalf is [MIT licensed](LICENSE). It builds on [obra/superpowers](https://github.com/obra/superpowers), installed alongside as a dependency, and borrows practices from mattpocock/skills, addyosmani/agent-skills and cursor/plugins pstack, all MIT ([ADR 0001](docs/adr/0001-borrow-practices-not-packs.md)). See [NOTICE](NOTICE) for what came from where. The illustrations in `.github/assets/` and the listing icon are original artwork made for this repo.

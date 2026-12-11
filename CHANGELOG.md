@@ -6,8 +6,17 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+### Added
+
+- Listing details for Claude's plugin directory, which shows plugins in claude.ai, Cowork and Claude Code. The Claude manifest now carries a display name, an icon, and links to the README, the user guide and the issue tracker. The directory builds the listing from them. Claude Code ignores them, so an install from this repo's marketplace doesn't change. A test checks the links and the icon (a square PNG in a size the directory takes), because the directory reads the icon once and a later release can't swap it.
+- The manifest declares that Gandalf reaches no network host (`"network": { "hosts": [] }`), which is what the README has always said. A test now holds the scripts to it: they load only Node's offline modules, and `git` is the only program they start.
+- README: a note for people who add Gandalf from the directory. The directory doesn't bring superpowers along, so they add it there too. Chat on claude.ai loads the skills only; the guards and reviewers need Cowork or Claude Code.
+
 ### Changed
 
+- The Claude manifest's description says what Gandalf does in plain words, matching the README's opening line, because the directory shows it as the listing's summary. The Cursor and Codex manifests keep theirs.
+- The hook tests build their stand-in AWS key id at run time, like the other stand-in secrets in that file, so a scanner reading the repo finds nothing shaped like a key.
+- README: the banner and the two diagrams use Markdown image syntax, which the directory's checks ask for. They look the same on GitHub. The "Is it safe to install?" answer now says which scripts run by themselves, which run only when a skill needs them, and that Gandalf sends no data anywhere.
 - README rewritten for someone who has never used a plugin or a skill. It opens with a welcome and four words to know (plugin, skill, guard, memory bank), then says what you get in plain words, and walks through three steps: install, set up your project, just ask. A first task is shown as an example, with `grill`'s questions and how to answer them. The main skills each get a short "closer look", and a Questions section covers cost, safety, removing Gandalf and the common snags. The exact hook rules, the "what works where" table and the repo layout moved into expandable sections. No command, rule or skill changed.
 - README install steps follow each tool's docs as of December 2026. Codex installs from the command line with `codex plugin add`, which its CLI reference now documents (0.2.0 dropped the command because it wasn't documented then); `/plugins` stays as the other route. Cursor is now called Grok Build: the README says so where you install, with the team marketplace's new menu names, and keeps the name Cursor elsewhere. Node.js 18 or newer is listed as something you need, since the guards run on it.
 - The "How it works" diagram shows asking before guessing next to the guards, as the two things that are on in every step. A new quick-start strip shows the three steps.
