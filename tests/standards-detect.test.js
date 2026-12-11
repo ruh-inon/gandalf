@@ -218,6 +218,46 @@ test('a .NET solution with Domain, Application, Infrastructure and Api projects 
   assert.ok(lead(unit).evidence.some((e) => /imports point inward/.test(e)), lead(unit).evidence.join('\n'));
 });
 
+test('an N-tier .NET app with a Domain folder of entities is not hexagonal, and no runner-up outranks the leader', () => {
+  const cs = (ns, usings = []) => `${usings.map((u) => `using ${u};`).join('\n')}\n\nnamespace ${ns};\n\npublic class X {}\n`;
+  const u = detect(repo({
+    'Shop.sln': 'Microsoft Visual Studio Solution File\n',
+    'src/Shop.Core/Shop.Core.csproj': '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+    'src/Shop.Core/Domain/Order.cs': cs('Shop.Core.Domain'),
+    'src/Shop.Core/Domain/Customer.cs': cs('Shop.Core.Domain'),
+    'src/Shop.Core/Domain/Product.cs': cs('Shop.Core.Domain'),
+    'src/Shop.Core/Infrastructure/Engine.cs': cs('Shop.Core.Infrastructure', ['Shop.Core.Domain']),
+    'src/Shop.Core/Infrastructure/TypeFinder.cs': cs('Shop.Core.Infrastructure', ['Shop.Core.Domain']),
+    'src/Shop.Data/Shop.Data.csproj': '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+    'src/Shop.Data/EntityRepository.cs': cs('Shop.Data', ['Shop.Core.Domain']),
+    'src/Shop.Data/OrderRepository.cs': cs('Shop.Data', ['Shop.Core.Domain']),
+    'src/Shop.Services/Shop.Services.csproj': '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+    'src/Shop.Services/Orders/OrderService.cs': cs('Shop.Services.Orders', ['Shop.Core.Domain', 'Shop.Data']),
+    'src/Shop.Services/Customers/CustomerService.cs': cs('Shop.Services.Customers', ['Shop.Core.Domain', 'Shop.Data']),
+    'src/Shop.Web/Shop.Web.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>\n',
+    'src/Shop.Web/Controllers/OrderController.cs': cs('Shop.Web.Controllers', ['Shop.Services.Orders', 'Shop.Core.Domain']),
+    'src/Shop.Web/Controllers/CustomerController.cs': cs('Shop.Web.Controllers', ['Shop.Services.Customers', 'Shop.Core.Domain']),
+    'src/Shop.Web/Models/OrderModel.cs': cs('Shop.Web.Models'),
+    'src/Shop.Web/Views/Order/Index.cshtml': '<h1>Orders</h1>\n',
+    'src/Shop.Web/Views/Customer/Index.cshtml': '<h1>Customers</h1>\n',
+  })).units[0];
+  assert.notStrictEqual(lead(u).style, 'ports-and-adapters', JSON.stringify(u.styles));
+  assert.ok(styles(u).includes('ports-and-adapters'), 'the candidate is still reported as evidence');
+  assert.strictEqual(u.hexagonalRules, 'no', 'a medium runner-up never switches hexagonal rules on');
+  const rank = { low: 0, medium: 1, high: 2 };
+  for (const c of u.styles.slice(1)) assert.ok(rank[c.confidence] <= rank[lead(u).confidence], `${c.style} ${c.confidence} vs leader ${lead(u).confidence}`);
+});
+
+test("a JVM unit's own packages are its longest shared prefix, so framework and shared-library imports aren't layers", () => {
+  const files = { ...LAYERED };
+  files[`${J}/controller/OrderController.java`] = java('com.acme.shop.controller', [
+    'com.acme.shop.service.OrderService', 'com.acme.platform.domain.Money', 'com.acme.platform.data.repository.Paging',
+  ]);
+  const u = detect(repo(files)).units[0];
+  assert.ok(!u.edges['controller>domain'] && !u.edges['controller>data'], JSON.stringify(u.edges));
+  assert.ok(u.edges['controller>service'] > 0, 'its own imports still count');
+});
+
 test('a React front end is component UI', () => {
   const u = detect(repo({
     'package.json': '{"dependencies": {"react": "^19.0.0"}}\n',

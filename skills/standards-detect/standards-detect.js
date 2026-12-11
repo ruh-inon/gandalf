@@ -68,7 +68,7 @@ const DIR_ROLES = {
   repository: ['repository', 'repositories', 'repo', 'repos', 'dao', 'daos', 'store', 'stores', 'storage', 'persistence', 'db', 'database', 'dal'],
   data: ['data', 'datasource', 'datasources'],
   domain: ['domain'],
-  application: ['application', 'usecase', 'usecases', 'interactor', 'interactors'],
+  application: ['application', 'applicationcore', 'usecase', 'usecases', 'interactor', 'interactors'],
   infrastructure: ['infrastructure', 'infra'],
   port: ['port', 'ports'],
   adapter: ['adapter', 'adapters', 'inbound', 'outbound', 'driving', 'driven'],
@@ -267,7 +267,7 @@ function emptyUnit(dir) {
   return {
     path: dir || '.', dir, manifests: [], manifestText: '', frameworks: [], languages: {},
     sourceFiles: 0, testFiles: 0, templates: 0, presence: {}, suffix: {}, where: {}, edges: {}, featureDirs: 0,
-    domain: { files: 0, withFramework: 0 }, internal: { prefixes: new Set(), goModule: null, dirs: new Set() }, files: [],
+    domain: { files: 0, withFramework: 0 }, internal: { packages: [], prefixes: new Set(), goModule: null, dirs: new Set() }, files: [],
   };
 }
 const inc = (obj, key, n = 1) => { obj[key] = (obj[key] || 0) + n; };
@@ -304,7 +304,7 @@ function analyseUnit(root, unit, budget) {
     budget.reads--;
     const lang = LANGS[path.posix.extname(file).toLowerCase()];
     const { imports, pkg } = parseImports(lang, readHead(path.join(root, file)));
-    if (pkg) unit.internal.prefixes.add(pkg.split(/[.\\]/).slice(0, lang === 'C#' || lang === 'PHP' ? 1 : 2).join('.'));
+    if (pkg) unit.internal.packages.push([pkg, lang === 'C#' || lang === 'PHP' ? 1 : 2]);
     const own = new Set(roles);
     if (sr) own.add(sr);
     if (!wiring) parsed.push({ lang, segs, own, sr, imports });
@@ -313,6 +313,7 @@ function analyseUnit(root, unit, budget) {
       if (imports.some((t) => FRAMEWORK_IMPORT.test(t) && !/validation/.test(t))) unit.domain.withFramework++;
     }
   }
+  unit.internal.prefixes = ownPrefixes(unit.internal.packages);
   const childRoles = new Map();
   for (const file of unit.files) {
     const parts = path.posix.dirname(relTo(file, unit.dir)).split('/');
@@ -351,6 +352,23 @@ function analyseUnit(root, unit, budget) {
   delete unit.files;
 }
 
+// The unit's own package roots: per group of packages that share their first segments (two for the JVM, one for C# and
+// PHP), the longest prefix they all share. org.springframework.samples.petclinic, not org.springframework, so the
+// framework's own imports (org.springframework.data.domain) never count as the project's layers.
+function ownPrefixes(packages) {
+  const groups = new Map();
+  for (const [pkg, min] of packages) {
+    const segs = pkg.split(/[.\\]/);
+    const key = segs.slice(0, min).join('.');
+    if (!groups.has(key)) groups.set(key, { min, common: segs });
+    const g = groups.get(key);
+    let i = 0;
+    while (i < g.common.length && i < segs.length && g.common[i] === segs[i]) i++;
+    g.common = g.common.slice(0, Math.max(i, min));
+  }
+  return new Set([...groups.values()].map((g) => g.common.join('.')));
+}
+
 function isInternal(unit, lang, t) {
   if (/^\.{1,2}(\/|$)|^\.\w/.test(t) || /^(@|~|#)\//.test(t) || /^src\//.test(t)) return true;
   if (lang === 'Go') return Boolean(unit.internal.goModule && t.startsWith(unit.internal.goModule));
@@ -360,7 +378,8 @@ function isInternal(unit, lang, t) {
   if (JS_LANGS.has(lang)) return false;
   if (lang === 'Python') return unit.internal.dirs.has(norm(t.split('.')[0]));
   for (const prefix of unit.internal.prefixes) {
-    if (prefix && (t === prefix || t.startsWith(`${prefix}.`) || t.startsWith(`${prefix}\\`))) return true;
+    const p = lang === 'PHP' ? prefix.split('.').join('\\') : prefix;
+    if (p && (t === p || t.startsWith(`${p}.`) || t.startsWith(`${p}\\`))) return true;
   }
   return false;
 }
@@ -512,6 +531,9 @@ function scoreStyles(u) {
     c.confidence = c.score >= 9 && (c !== out[0] || best >= second * 1.4) ? 'high' : c.score >= 6 ? 'medium' : 'low';
     if (c === out[0] && c.confidence === 'high' && second >= best * 0.8) c.confidence = 'medium';
   }
+  // A runner-up is never more certain than the leader: when two styles score close, both are a judgement call.
+  const RANK = { low: 0, medium: 1, high: 2 };
+  for (const c of out.slice(1)) if (RANK[c.confidence] > RANK[out[0].confidence]) c.confidence = out[0].confidence;
   if (!out.length || best < 6) {
     const small = u.sourceFiles <= 30;
     out.unshift({
@@ -624,7 +646,11 @@ function detect(root, opts = {}) {
     const strong = u.styles.filter((c) => c.style !== 'small' && c.confidence !== 'low');
     const pa = strong.find((c) => c.style === 'ports-and-adapters');
     u.mixed = isMixed(strong);
-    u.hexagonalRules = !pa ? 'no' : u.mixed ? 'some' : 'yes';
+    // A domain/ folder of entities in an N-tier or MVC app is not hexagonal: the rules apply where ports and adapters
+    // lead, or in their own modules next to the leading style, never by default because the candidate scored medium.
+    if (!pa) u.hexagonalRules = 'no';
+    else if (pa === strong[0]) u.hexagonalRules = u.mixed ? 'some' : 'yes';
+    else u.hexagonalRules = isMixed([strong[0], pa]) ? 'some' : 'no';
     report.units.push({
       path: u.path, primary: u.primary, languages: u.languages, frameworks: u.frameworks, manifests: u.manifests.slice(0, 8),
       sourceFiles: u.sourceFiles, testFiles: u.testFiles, styles: u.styles.map(({ dirs, ...c }) => c), patterns: u.patterns,
