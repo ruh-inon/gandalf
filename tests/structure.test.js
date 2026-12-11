@@ -222,6 +222,38 @@ test('reviews hold code to its own architecture style, never one it does not use
   assert.match(read('skills/standards-check/SKILL.md'), /Never audit against a style the code doesn't use/);
 });
 
+test('Gandalf asks before it guesses, and every question carries options', () => {
+  // Being sure what the user wants is a judgement no hook can make, so the always-on rule, the grill skill
+  // and the workflow skill carry it. This keeps the three in step.
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  for (const f of ['hooks/rules.md', 'rules/gandalf.mdc']) {
+    const rule = read(f).split('\n').find((l) => l.includes('gandalf:grill'));
+    assert.ok(rule, `${f}: an always-on rule sends unclear work to gandalf:grill`);
+    assert.match(rule, /Before any task/, `${f}: the rule applies before any task`);
+    assert.match(rule, /options/, `${f}: the rule asks for options on every question`);
+    assert.match(rule, /in any skill/, `${f}: the rule holds inside other skills too`);
+    assert.doesNotMatch(read(f), /state assumptions/, `${f}: stating an assumption and carrying on is not asking`);
+  }
+
+  // The description loads in every session, so it has to say when grill applies.
+  const description = fm(path.join(ROOT, 'skills', 'grill', 'SKILL.md')).description;
+  for (const cue of [/default way to ask/, /before any task/i, /options/, /recommended/]) {
+    assert.match(description, cue, `grill's description should say ${cue}`);
+  }
+
+  const grill = read('skills/grill/SKILL.md');
+  assert.match(grill, /a\) <option> \(recommended\)/, 'the question format lists options and marks the recommended one');
+  assert.match(grill, /Two to four options/, 'a question has two to four options');
+  assert.match(grill, /up to four of them a round/, 'a round stays short');
+  assert.match(grill, /their own words/, 'the user can always answer in their own words');
+  assert.match(grill, /act only on a yes/, 'a recommendation is never acted on without the user');
+  assert.match(grill, /superpowers:brainstorming/, 'the format holds inside superpowers brainstorming too');
+
+  const workflow = read('skills/workflow/SKILL.md');
+  const check = workflow.indexOf('gandalf:grill');
+  assert.ok(check > 0 && check < workflow.indexOf('| Phase |'), 'workflow checks what the user wants, with grill, before it picks a phase');
+});
+
 test('every hook entry sets a short timeout, so a stall fails open in seconds', () => {
   // Claude Code waits 600 s for a command hook by default; Cursor and Codex have their own defaults.
   for (const file of ['hooks.json', 'hooks-cursor.json', 'hooks-codex.json']) {

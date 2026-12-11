@@ -6,6 +6,26 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+Gandalf asks before it guesses, and every question comes with options. Until now the always-on rule let the agent state an assumption and carry on, and `grill` ran only when someone asked for it or an idea was fuzzy. Now grilling is the default: before any task the agent checks that it is sure what the user wants and why, and anything it would have to guess becomes a short round of questions, each with a recommended pick. No skill was added. No per-repo refresh: nothing `setup-project` writes has changed.
+
+### Changed
+
+- `grill` is how Gandalf asks the user anything, not only a pressure test on request. It applies before any task when what the user wants or why isn't certain, during a task when a decision is unclear or an input is needed, and on request as before ("grill me"). Its description, which loads in every session, says so.
+- Every question carries two to four options, the recommended one first with a few words on why. A question about what the user wants or why offers the agent's best readings of it. When several options can apply it is a short checklist. A round is at most four questions, most important first; before, it was the whole frontier at once. The user answers with letters (`1a 2c`), "yes" to take every recommended option, or their own words. Where the tool has its own question prompt with choices, the agent uses it.
+- A recommendation is never acted on without an answer. A pick is a yes for that question; silence or a skipped prompt is not. "Go with your picks" is, and the agent lists the calls it made. With nobody to answer (a headless run, a subagent) it stops and reports the open questions with their options.
+- Always-on rules: "Don't assume silently: state assumptions or ask" becomes "Before any task, be sure what the user wants and why", and anything the agent would have to guess (intent, a decision, an input) goes to `grill`, with options on every question, in any skill.
+- `workflow` runs the same check before it picks a phase. Its checkpoint rule is shorter to stay under the word limit; the Remember row still lists the checkpoints.
+- README and GUIDE describe the new default, how to answer, and what to say when it asks more than you'd like.
+- Tests: the always-on rule and Cursor's generated copy send unclear work to `grill` before any task, with options, in any skill; `grill`'s description and question format keep those promises; `workflow` checks before it picks a phase.
+
+### Known limits
+
+- Being sure what someone wants is a judgement, so no hook can enforce this. It lives in plain words in the always-on rules, the `grill` skill and `workflow`. If an agent still guesses, say "grill me on this first", and run `retro` if it keeps happening.
+- `superpowers:brainstorming` (pinned at v7.0.2) asks its first question about the why with nothing to pick from, on purpose. Gandalf's rule says options there too, and the user's own words always count. If brainstorming still asks without options in your repo, add the rule to the repo's `AGENTS.md`: superpowers puts that above its own skills.
+- The built-in question prompts differ by tool and model, and some sessions have none. The round is then written in the chat in the same format.
+
 ## [0.7.2] - 2026-12-09
 
 The guards stop firing on text that is only talked about. A probe of 72 everyday commands found 13 stopped in every tool although nothing destructive would run: a commit message that names `DROP TABLE`, a search for `terraform apply`, a `kubectl apply --dry-run`. Every wrong stop teaches people to switch the guards off, so this is a fix release. No rule was added and none was removed.

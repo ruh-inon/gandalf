@@ -9,6 +9,7 @@ You don't need to learn all of it. Start small, and use more of it when the work
 - Install it once on your machine.
 - Run `setup-project` once in each repo.
 - Then just describe your task. Not sure where to start? Call `workflow`.
+- If it isn't sure what you want or why, it asks first: a few short questions, each with options and its recommended pick. It doesn't guess.
 - Gandalf picks the right steps, keeps its notes in your project's memory bank (`memory-bank/`), and checks the work before you merge.
 - It leaves merging, approving and deploying to you, and asks before anything risky.
 
@@ -57,6 +58,17 @@ You can also call a skill by name:
 
 Two skills only run when you call them by name: `setup-project` and `retro`.
 
+### It asks before it guesses
+
+Before it starts a task, Gandalf checks that it's sure what you want and why. If it isn't, if a decision is yours to make, or if it needs something only you know, it stops and asks with `grill`:
+
+- a few questions at a time, never a wall of them
+- two to four options for each, with its recommended pick first
+- you answer with the letters (like `1a 2c`), "yes" to take its picks, or your own words
+- it waits for your answer, and doesn't act on its own pick until you say so
+
+It looks things up in the code before it asks, so the questions are about what only you can decide. In a hurry? Say "go with your picks". It carries on and lists the calls it made.
+
 ### Use the right amount of process
 
 Not every task needs every step. Match the process to the risk.
@@ -76,7 +88,7 @@ Whatever the size, the work gets its own small file in the memory bank. Features
 
 ### A feature, start to finish
 
-1. **Shape.** Tell it the idea. `grill` asks numbered questions, each with a suggested answer. Reply "yes" to accept, or give your own answer. It looks facts up in the code itself, and tells you when what you said doesn't match the code.
+1. **Shape.** Tell it the idea. `grill` asks a few numbered questions at a time, each with options and its recommended pick first. Reply with the letters, "yes" to take its picks, or your own answer. It looks facts up in the code itself, and tells you when what you said doesn't match the code.
 2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do for it.
 3. **Design** (big changes only). `design` compares two or three options and recommends one. `adr` records the decision when it's hard to reverse, surprising, and a real trade-off.
 4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes each ticket as its own to-do in `memory-bank/todo/` instead.
@@ -169,6 +181,7 @@ Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them
 
 Gandalf's rules tell the agent to leave these to you, or ask first. The guards back up the riskiest ones.
 
+- deciding what you meant: when the ask, the reason behind it or a decision isn't clear, it asks with options and waits
 - merging or approving a PR, and deploying (guarded for `gh`)
 - running a migration or an infrastructure change
 - force-pushing, or pushing straight to `main` (guarded)
@@ -216,6 +229,8 @@ Never put secrets or personal data in it. The memory check fails on anything tha
 | Problem | Try this |
 |---|---|
 | A skill doesn't start by itself | Call it by name. |
+| It asks more than you'd like | Reply "yes" to take its picks, or say "go with your picks" for the rest of the task. It lists the calls it made. |
+| It guessed instead of asking | Say "grill me on this first". If it keeps happening, run `retro`. |
 | The agent doesn't know Gandalf's rules | Start a new session. In Cursor, check that the `gandalf` rule shows under Settings, Rules. |
 | The agent doesn't know what's in flight | Check `memory-bank/focus.md` and your file in `memory-bank/now/`, then say "update memory". |
 | Gandalf says the memory bank uses the old tables | Say "upgrade the memory bank" and pick from the card. |

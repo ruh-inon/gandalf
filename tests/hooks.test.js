@@ -585,10 +585,12 @@ test('session-start injects rules in each tool format', () => {
     const out = exec('session-start.js', { hook_event_name: 'SessionStart' }, { harness: h }).hookSpecificOutput;
     assert.strictEqual(out.hookEventName, 'SessionStart');
     assert.match(out.additionalContext, /gandalf:workflow/);
+    assert.match(out.additionalContext, /Before any task, be sure what the user wants and why\..*gandalf:grill/, 'every session starts with the ask-first rule');
   }
   const cursor = exec('session-start.js', {}, { harness: 'cursor' });
   assert.deepStrictEqual(Object.keys(cursor), ['additional_context']);
   assert.match(cursor.additional_context, /gandalf:workflow/);
+  assert.match(cursor.additional_context, /gandalf:grill/);
 });
 
 test('guard-edit: only the user creates memory-bank/, in every tool', () => {
