@@ -40,7 +40,7 @@ codex plugin marketplace add "$PWD"                                        # Cod
 [CLAUDE.md](CLAUDE.md) is the full list (it's also what your coding agent reads in this repo). The ones people trip on most:
 
 - **Word limits.** A skill is under 700 words (aim for 500), a description under 350 characters, an agent under 400 words. Tests enforce the skill and description limits.
-- **Don't duplicate superpowers.** If [obra/superpowers](https://github.com/obra/superpowers) covers it, point to `superpowers:<skill>`.
+- **Don't duplicate superpowers.** If [obra/superpowers](https://github.com/obra/superpowers) covers it, point to `superpowers:<skill>`. It's pinned to one release in both marketplace files; to move the pin, read its release notes and change `ref` and `sha` together.
 - **Project-agnostic and tool-neutral.** No project names or paths. The core holds no stack rules; stack-specific standards go in a stack pack, only for a stack the team ships, with an owner and tests (see [ADR 0003](docs/adr/0003-stack-packs.md) and "Adding a stack pack" in [CLAUDE.md](CLAUDE.md)). No tool-specific variables or tool names in skill text.
 - **Hooks fail open, stay fast and never touch the network.** Every hook rule has a test for each tool format. A new rule that asks or blocks ships as a warning for one minor version first.
 - **Plain wording.** No shouted emphasis in skills, agents or rules; a test checks. A rule that can't bend goes in a hook or the deny list, not in stronger words.
@@ -54,6 +54,7 @@ codex plugin marketplace add "$PWD"                                        # Cod
 4. Add a line to [CHANGELOG.md](CHANGELOG.md). If the change needs a version bump, bump all five manifests and `package.json` together (a test checks they match): new skill, agent or hook rule is minor; wording fix is patch; rename or removal is major. If the change touches a file `setup-project` copies into repos (`agents-md-block.md`, `standards-template.md`, `project-settings.json`, `project-permissions.json`), add a `### Per-repo refresh` section to the entry.
 5. Run `npm run check` until it's green, then open the PR and fill in the template.
 6. For a release, and whenever the default model changes, run `/doctor prompt-audit` in Claude Code from this repo (`claude --plugin-dir .`). It reports dated wording, dead paths and contradictions in the skills, agents and rules, and only proposes a diff. Fix what holds up in the same release.
+7. To release, tag the merged commit on `main` as `vX.Y.Z`, then move `stable` to that tag with the command in the README's [maintainer note](README.md#updating). Installs and team repos follow `stable`, so nothing reaches them before that push.
 
 Running `floor-guard.js` on this repo flags its own patterns and test fixtures. That's expected; there's no ignore marker on purpose.
 

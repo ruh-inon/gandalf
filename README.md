@@ -31,10 +31,12 @@ Three steps to start: **install** once per machine, **set up** once per repo, th
 **Claude Code** takes one command. It adds the marketplace and installs Gandalf with everything it needs:
 
 ```bash
-claude plugin install gandalf --marketplace ruh-inon/gandalf
+claude plugin install gandalf --marketplace ruh-inon/gandalf@stable
 ```
 
-Already in a session? Run `/plugin install gandalf --marketplace ruh-inon/gandalf` instead.
+Already in a session? Run `/plugin install gandalf --marketplace ruh-inon/gandalf@stable` instead.
+
+`@stable` is the branch that only moves when a release is tagged. See [Updating](#updating) if you installed before 0.7.1.
 
 Cursor and Codex can't install dependencies or install from the command line yet, so they take a couple of clicks more. Open yours:
 
@@ -46,7 +48,7 @@ Cursor and Codex can't install dependencies or install from the command line yet
 **Just you:** clone Gandalf into Cursor's local plugins, then run **Developer: Reload Window**.
 
 ```bash
-git clone https://github.com/ruh-inon/gandalf.git ~/.cursor/plugins/local/gandalf
+git clone --branch stable https://github.com/ruh-inon/gandalf.git ~/.cursor/plugins/local/gandalf
 ```
 
 **Your whole team (recommended):** an admin opens Dashboard → Plugins & MCPs → Team Marketplaces → Add Marketplace → Import from Repo, and adds `https://github.com/ruh-inon/gandalf`. Set Gandalf to **Default On** or **Required**, and turn on Auto Refresh. The Teams plan allows one team marketplace.
@@ -61,7 +63,7 @@ git clone https://github.com/ruh-inon/gandalf.git ~/.cursor/plugins/local/gandal
 <br>
 
 ```bash
-codex plugin marketplace add ruh-inon/gandalf
+codex plugin marketplace add ruh-inon/gandalf@stable
 ```
 
 1. In Codex, open `/plugins` and install **Gandalf** and its dependency **superpowers** from the Gandalf marketplace. Codex can't install dependencies by itself yet.
@@ -74,7 +76,7 @@ codex plugin marketplace add ruh-inon/gandalf
 
 <br>
 
-Two steps: `claude plugin marketplace add ruh-inon/gandalf`, then `claude plugin install gandalf@gandalf`.
+Two steps: `claude plugin marketplace add ruh-inon/gandalf@stable`, then `claude plugin install gandalf@gandalf`.
 
 </details>
 
@@ -227,9 +229,19 @@ Gandalf has two layers, and they update differently.
 - **Codex.** Run `codex plugin marketplace upgrade gandalf`. It refreshes the marketplace and Gandalf's files. If `/plugins` still shows the old version, reinstall it there. Then trust the hooks again with `/hooks`, because Codex skips a changed hook script until you do.
 - **Cursor.** With a team marketplace and Auto Refresh on, updates arrive by themselves within about 10 minutes, or an admin clicks **Refresh**. For a local install, run `git -C ~/.cursor/plugins/local/gandalf pull`, then **Developer: Reload Window**. Cloud agents that are already running keep the version they started with.
 
+**Which branch you follow.** The install commands above follow `stable`, which only moves when a release is tagged. `main` can hold merged work that isn't released yet. If you installed before 0.7.1 you follow `main`. To switch:
+
+- **Claude Code.** `claude plugin marketplace remove gandalf`, then the install command above. Removing the marketplace uninstalls Gandalf and superpowers first; the install puts both back.
+- **Codex.** `codex plugin marketplace remove gandalf`, then `codex plugin marketplace add ruh-inon/gandalf@stable`, then reinstall from `/plugins` and trust the hooks again.
+- **Cursor, local install.** `git -C ~/.cursor/plugins/local/gandalf fetch`, then `git -C ~/.cursor/plugins/local/gandalf switch stable`, then **Developer: Reload Window**. The fetch comes first because a clone made before 0.7.1 has never heard of the branch.
+
+Team repos get the same branch from `setup-project`, which writes `"ref": "stable"` into `.claude/settings.json`. To hold a repo on one release instead, set that `ref` to a tag such as `v0.7.1`. If you installed Gandalf yourself before 0.7.1, the repo's setting doesn't move you: your own marketplace entry stays in force until you switch as above.
+
 **Your repo's files** don't update themselves. `setup-project` writes the Gandalf block in `AGENTS.md`, `memory-bank/standards.md` and `.claude/settings.json` once, and after that they're yours. When a release's [CHANGELOG](CHANGELOG.md) entry has a **Per-repo refresh** section, run `setup-project` again in each repo. It merges into what's there and shows you the diff before anything is saved.
 
-**For maintainers:** Gandalf pins `version` in its manifests, and Claude Code keeps everyone on their cached copy until that string changes. In Claude Code, a push without a version bump reaches nobody. Bump all five manifests and `package.json` together (a test checks they match), write the CHANGELOG entry, and tag the release `vX.Y.Z`.
+**For maintainers:** Gandalf pins `version` in its manifests, and Claude Code keeps everyone on their cached copy until that string changes. In Claude Code, a push without a version bump reaches nobody. Bump all five manifests and `package.json` together (a test checks they match), write the CHANGELOG entry, tag the release `vX.Y.Z`, then move `stable` to it: `git push origin 'vX.Y.Z^{commit}:refs/heads/stable'`. That push is a fast-forward, so it never needs force.
+
+superpowers is pinned to one release in both marketplace files (`ref` for the tag, `sha` for its commit), so a change upstream can't reach your users before you've read it. To move the pin, read the superpowers release notes, change `ref` and `sha` in both files (a test checks they agree) and ship it as a release.
 
 ## Contributing
 
