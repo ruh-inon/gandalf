@@ -6,6 +6,31 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-09
+
+The guards stop firing on text that is only talked about. A probe of 72 everyday commands found 13 stopped in every tool although nothing destructive would run: a commit message that names `DROP TABLE`, a search for `terraform apply`, a `kubectl apply --dry-run`. Every wrong stop teaches people to switch the guards off, so this is a fix release. No rule was added and none was removed.
+
+### Fixed
+
+- `guard-bash` reads what will run, not what a command only carries. Quoted text and heredocs are skipped when every command in the pipeline only prints, searches or stores them: `echo`, `printf`, `grep`, `rg`, `git commit -m`, `git log --grep`, `git tag -m`, `gh pr create --body`, a test runner's name filter, a heredoc into `cat`. A flag, a file name and a quoted word with no space in it are always read.
+- What still stops, on purpose: text handed to a shell (`bash -c`, `sh <<EOF`, `eval`, `ssh host "..."`, `xargs`), to a database client, or to any command Gandalf doesn't know; a command inside the text (`"$(...)"`, backticks); text saved to a file when anything else on the line could run that file (a shell, a test runner, git with its hooks); a commit message, tag, note, stash or PR body when a later command on the line runs what it is given, because git and gh keep the text and the line could read it back (`git commit -m "..." && git log -1 --format=%B | sh`). When the reader can't be sure (an open quote, a loop, `case`, an `alias`, `eval` or `source` on the line) or fails in any way, the rules read the whole command, as 0.7.1 did.
+- `infra-apply` lets `--dry-run` (alone, `=client`, `=server` or `=true`) and `--help`, `-help`, `-h` through for terraform, tofu, kubectl and helm. `--dry-run=none` and `--dry-run=false` still ask, and so does a real run next to a dry run on the same line.
+- `secret-in-content`, and the memory bank's `check`, which shares its patterns: a private-key header counts only with key material after it, so a sentence or a scanner test that names the header passes. AWS's documented example key ids (ending in `EXAMPLE`) and tokens of one repeated character (`ghp_xxxx...`) pass. A key with material in any wrapping (plain, JSON-escaped, joined in source, indented in YAML, on one line) and any token that looks random are denied as before.
+- `setup-project` step 1 pointed at `decisions.md` and `todo.md`, which 0.5.0 removed. It now says to link a team's own docs from the decision and to-do items that need them.
+
+### Changed
+
+- New file `hooks/scripts/shell-text.js`, the reader `guard-bash` uses. Codex skips a changed hook script until you trust it again, so run `/hooks` after this update.
+- README and GUIDE say what the shell rules read and what passes. `CLAUDE.md` rule 5 and `CONTRIBUTING.md` say what it takes to add a command to the reader's lists.
+- Tests: the 13 false alarms and 13 more forms agents write pass in all three tools; 53 commands that run something keep their stop in all three tools; a reader that fails to load, throws or answers nonsense leaves every rule working; the reader never changes a command's length on 3,000 random inputs and answers in under a second on 100 KB of quotes. The long lists run a few hooks at a time, so the suite takes about four seconds more than before.
+- Checked against 0.7.1 on 3,144 generated commands (20 destructive commands and 4 SQL statements, each wrapped in every way we could think of to run it or only mention it): no stop lost, 377 false alarms gone, 6 stops gained (`echo 'a b'$(git push origin main)'c d'` used to slip through). One guard run takes the same 32 ms.
+
+### Known limits
+
+- Still stops although harmless, left for a later release: a search or test filter behind `sudo`, `npx`, `xargs` or `find -exec`, text inside a loop or after an env prefix (`CI=1 git commit -m "..."`), a note saved to a file on a line that also runs git or a test runner, and a commit message on a line that goes on to run something Gandalf doesn't know (`git commit -m "..." && make deploy`).
+- Not new, and not fixed here: `git clean -f`, `--no-verify`, `rm -rf /` and reading `.env` are not seen inside `bash -c "..."` or `ssh host "..."`, and `kubectl -n prod delete` passes because the flag sits before the verb. A file written in one command and run in the next is not seen, in the shell or with the edit tool.
+- New with this release, and left open: a `--dry-run` that is really another flag's value is taken for a dry run (`helm upgrade rel chart --description --dry-run`). 0.7.1 asked there only because it asked on every dry run.
+
 ## [0.7.1] - 2026-12-09
 
 Installs now hold still until a release says otherwise. superpowers is pinned to one reviewed release, and the install commands and team repos follow a `stable` branch that only moves when a release is tagged.

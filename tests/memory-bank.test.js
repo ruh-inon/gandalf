@@ -237,9 +237,9 @@ test('memory-bank: check keeps a committed bank safe to share', () => {
   const dir = tmp();
   run(dir, 'init', '--git', 'commit');
   write(dir, {
-    'memory-bank/specs/keys.md': `# Keys\nAWS: AKIA${'A'.repeat(16)}\n`,
+    'memory-bank/specs/keys.md': `# Keys\nAWS: AKIA${'ABCDEFGH'.repeat(2)}\n`,
     'memory-bank/qa/report.md': '# Report\nReported by jane.doe@acme.io, card 4111 1111 1111 1111. Docs: help@example.com\n',
-    'memory-bank/local/scratch.md': `token ghp_${'a'.repeat(36)}\n`,
+    'memory-bank/local/scratch.md': `token ghp_${'aB3dE5'.repeat(6)}\n`,
   });
   const r = run(dir, 'check');
   assert.strictEqual(r.status, 1, r.out);

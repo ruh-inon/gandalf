@@ -126,6 +126,15 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 - adding a check silencer or a test skip (`@ts-ignore`, `eslint-disable`, `# noqa`, `it.skip` and friends)
 - creating `memory-bank/` by writing into it, or adding Gandalf's files to a bank another tool made, before you've said yes
 
+**Talking about a command is fine**
+
+The shell rules read what will run, not what a command only carries.
+
+- A commit message, a search pattern, a PR body or a note saved to a file can name `git push --force` without a stop.
+- Text a shell runs is still read: `bash -c "..."`, `ssh host "..."`, a database client, any command Gandalf doesn't know, and a file that is saved and then run on the same line. So is a commit message when the same line goes on to run something Gandalf doesn't know, because that command could read the message back.
+- `--dry-run` and `--help` pass for terraform, kubectl and helm.
+- In file content, a key header with no key after it, AWS's documented example ids (ending in `EXAMPLE`) and fillers of one repeated character pass, so you can write docs and tests about secrets.
+
 **Not every tool can ask**
 
 - **Claude Code** shows you a yes or no prompt.
