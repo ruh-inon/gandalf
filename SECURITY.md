@@ -6,8 +6,8 @@ Gandalf is pre-1.0. Only the latest minor release gets security fixes.
 
 | Version | Supported |
 |---|---|
-| 0.7.x | Yes |
-| < 0.7 | No |
+| 0.8.x | Yes |
+| < 0.8 | No |
 
 ## Reporting a vulnerability
 

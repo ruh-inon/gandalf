@@ -21,6 +21,10 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 - README install steps follow each tool's docs as of December 2026. Codex installs from the command line with `codex plugin add`, which its CLI reference now documents (0.2.0 dropped the command because it wasn't documented then); `/plugins` stays as the other route. Cursor is now called Grok Build: the README says so where you install, with the team marketplace's new menu names, and keeps the name Cursor elsewhere. Node.js 18 or newer is listed as something you need, since the guards run on it.
 - The "How it works" diagram shows asking before guessing next to the guards, as the two things that are on in every step. A new quick-start strip shows the three steps.
 
+### Fixed
+
+- `SECURITY.md` still named 0.7.x as the supported line after 0.8.0. It names 0.8.x now, and a test ties that row to the version in `package.json`, so a minor bump can't leave it behind again.
+
 ## [0.8.0] - 2026-12-11
 
 Gandalf asks before it guesses, and every question comes with options. Until now the always-on rule let the agent state an assumption and carry on, and `grill` ran only when someone asked for it or an idea was fuzzy. Now grilling is the default: before any task the agent checks that it is sure what the user wants and why, and anything it would have to guess becomes a short round of questions, each with a recommended pick. No skill was added. No per-repo refresh: nothing `setup-project` writes has changed.

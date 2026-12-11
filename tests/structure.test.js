@@ -33,6 +33,15 @@ test('every manifest carries the same version', () => {
   for (const [file, v] of Object.entries(found)) assert.strictEqual(v, version, `${file} has ${v}, package.json has ${version}`);
 });
 
+test('SECURITY.md supports the minor line package.json is on', () => {
+  // Only the latest minor gets security fixes, so the table has to move with every minor bump.
+  const [major, minor] = json('package.json').version.split('.');
+  const policy = fs.readFileSync(path.join(ROOT, 'SECURITY.md'), 'utf8');
+  const row = (cells) => new RegExp(`^\\| ${cells.join(' \\| ')} \\|$`, 'm');
+  assert.match(policy, row([`${major}\\.${minor}\\.x`, 'Yes']), `SECURITY.md: the supported row should read "| ${major}.${minor}.x | Yes |"`);
+  assert.match(policy, row([`< ${major}\\.${minor}`, 'No']), `SECURITY.md: the unsupported row should read "| < ${major}.${minor} | No |"`);
+});
+
 test('installing Gandalf pulls in superpowers', () => {
   const market = json('.claude-plugin/marketplace.json').plugins;
   const deps = json('.claude-plugin/plugin.json').dependencies;
