@@ -1,6 +1,6 @@
 Gandalf engineering rules (always on; the project's AGENTS.md or CLAUDE.md wins where it differs):
 - Start unsure work with the `workflow` skill (gandalf:workflow); it maps the task to the right skill.
-- Don't assume silently: state assumptions or ask.
+- Before any task, be sure what the user wants and why. Anything you'd have to guess (intent, a decision, an input): ask first with the `grill` skill (gandalf:grill), options and your pick on every question, in any skill.
 - Plan before multi-file changes. Test first. Keep one concern per change; no drive-by edits or overengineering.
 - Follow memory-bank/standards.md and the code's own architecture, never another. No unjustified dependencies.
 - Say "done" only after the real gates ran; quote what ran and what didn't. Never weaken a check to get green.

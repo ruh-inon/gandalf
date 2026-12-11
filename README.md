@@ -106,7 +106,7 @@ Just say what you want, in plain words. Gandalf picks the steps.
 | You say | What happens |
 |---|---|
 | "Add CSV export to the reports page" | Scope it, plan it, build it test-first, review it |
-| "I have a rough idea, help me think it through" | `grill` asks numbered questions, each with a suggested answer, until it's clear |
+| "I have a rough idea, help me think it through" | `grill` asks a few questions at a time, each with options and its recommended pick, until it's clear |
 | "QA found this bug: ..." | `qa-fix` reproduces it, writes a failing test, fixes it, writes the retest note |
 | "Review my branch" | `code-review` runs reviewers in parallel, plus the floor guard |
 | "Are we ready to ship?" | `deploy-check` gives a go or no-go, with evidence |
@@ -118,7 +118,9 @@ Not sure where to start? Run the `workflow` skill. You can call any skill by nam
 |---|---|---|
 | `/gandalf:workflow` | `/workflow` | `$gandalf:workflow` |
 
-Gandalf leaves merging, approving and deploying to you, and asks before anything risky. The [user guide](GUIDE.md) walks through daily use in plain English.
+Gandalf asks before it guesses. When it isn't sure what you want or why, or a decision is yours to make, you get a few short questions, each with options and its recommended pick, and it waits for your answer.
+
+It also leaves merging, approving and deploying to you, and asks before anything risky. The [user guide](GUIDE.md) walks through daily use in plain English.
 
 ## How it works
 
@@ -162,7 +164,7 @@ Two steps are never skipped: review, and running the real checks before saying "
 | Phase | What to use |
 |---|---|
 | Not sure where to start | `gandalf:workflow` |
-| Shape a fuzzy ask | `gandalf:grill` |
+| Anything unclear: a fuzzy ask, the why behind it, or an open decision | `gandalf:grill` (how Gandalf asks by default: options, a recommended pick, then it waits for your answer) |
 | Define scope and "done" | `gandalf:scope` |
 | Architecture | `gandalf:design` -> `gandalf:adr` |
 | Threat model | `gandalf:security-review` |

@@ -6,7 +6,7 @@ phase: start
 
 # Gandalf workflow
 
-Pick the phase that matches the request, run its skill, then follow the "Next" line at the end of that skill. Size the process to the change: skip phases that add nothing for a small one, never skip Review or Verify.
+First be sure what the user wants and why; anything you'd have to guess, now or mid-task, ask with `gandalf:grill`. Then pick the phase that fits, run its skill and follow its "Next" line. Size the process to the change: skip phases that add nothing for a small one, never skip Review or Verify.
 
 Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cursor and `$gandalf:<skill>` in Codex. Same for `superpowers:<skill>`.
 
@@ -58,5 +58,5 @@ If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`
 
 - Read the project's `AGENTS.md` (or `CLAUDE.md`) and `memory-bank/standards.md` before writing code or reviewing.
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
-- At checkpoints (a decision, work started, merged or dropped, end of session) update the bank with `gandalf:memory`.
+- At checkpoints, update the bank with `gandalf:memory`.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).
