@@ -191,10 +191,11 @@ You can also just describe the task. Skills load from their descriptions.
 | Shell guard | deny and ask | deny and ask | deny only: asks become a deny with a reason |
 | Edit guard | deny and ask | deny (`.env` edits too); other asks go through with a note, since Cursor doesn't enforce ask on edits yet | deny (`.env` edits too); other asks become a warning you and the agent see |
 | Team auto-enable | `.claude/settings.json` | team marketplace setting | each dev runs the two commands |
+| Deny list (holds when a hook fails) | `.claude/settings.json`, offered by `setup-project` | none yet | none yet; Codex's own sandbox is on by default |
 
 ## Guards
 
-The guards are a seatbelt, not a lock: hooks fail open, so a bug in Gandalf never blocks your work. The real lock for your remote is a GitHub ruleset on `main` that requires a PR and blocks force-pushes and deletion.
+The guards are a seatbelt, not a lock: hooks fail open, so a bug in Gandalf never blocks your work. Two things hold even when a hook fails: the deny list `setup-project` offers for Claude Code (no reading secret files, no force-push, checked before any hook) and a GitHub ruleset on `main` that requires a PR and blocks force-pushes and deletion.
 
 ### Hooks
 

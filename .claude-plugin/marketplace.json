@@ -6,7 +6,7 @@
     {
       "name": "gandalf",
       "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "source": "./",
       "dependencies": ["superpowers"]
     },

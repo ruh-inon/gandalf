@@ -6,6 +6,28 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+Gandalf's hard rules now have something behind them that doesn't fail open. Until now every "never" lived in hooks that let the call through when they crash or stall. Claude Code checks deny rules before auto mode and before any hook, in every permission mode, so `setup-project` now offers a small deny list as the backstop. Prompted by Anthropic's "Rethinking Claude Code Best Practices" talk and the current Claude Code docs.
+
+### Per-repo refresh
+
+In each repo that uses Claude Code, run `setup-project` again and say yes to the deny list. It merges `permissions.deny` into `.claude/settings.json` and shows the diff first. Deny rules in a committed `.claude/settings.json` apply to everyone on their next session, with no trust step. If a line blocks a file your team needs (a test fixture named `*.pem`, say), delete that line.
+
+### Added
+
+- Deny list for Claude Code (`skills/setup-project/project-permissions.json`), offered by `setup-project` and merged only on a yes. It stops the agent reading `.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.prod`, `.env.staging`, `*.pem`, `*.key`, `id_rsa`, `id_ed25519`, `~/.ssh` and `~/.aws`, with the Read tool, Grep, Glob or `cat`-style commands, and stops plain `git push --force` and `-f`. `.env.example`, `.env.sample` and `.env.template` stay readable; `--force-with-lease` still works. If you later turn on Claude Code's sandbox, these Read rules apply to every shell command at the OS level too, so CLIs that read `~/.aws` need an `excludedCommands` entry.
+- `setup-project` suggests `/doctor prompt-audit` when a repo already has a long `CLAUDE.md` or `AGENTS.md`.
+- `retro` looks for where you were still in the loop: each approval you had to give and each correction you repeated becomes a deny rule, a trusted domain or a CI check. A hook or deny rule that only encodes a preference gets deleted.
+- Tests: every hook entry sets a timeout of 10 s or less; the deny list blocks the secrets and force-push forms it should and none of the files or pushes a team needs; skills, agents and the always-on rules contain no shouted emphasis.
+
+### Changed
+
+- Claude Code hooks now set `"timeout": 10`, like the Cursor and Codex hook files already did. Before, a stalled guard could hang for Claude Code's 600-second default before failing open.
+- In repos with the deny list, reading or editing `.env`, `.env.local` and the other listed files is denied outright in Claude Code instead of asking. The `env-read` and `env-file` guard rules still ask for any other `.env.*` file, and still cover Cursor and Codex.
+- The always-on rules drop two lines current models don't need: "Find facts in the code yourself" and the evidence ranking, which lives in `code-review` and `security-review` where it's used.
+- `CLAUDE.md` and `CONTRIBUTING.md`: run `/doctor prompt-audit` before each release and when the default model changes; word rules plainly and put a rule that can't bend in a hook or deny rule. README, GUIDE and SECURITY name the deny list and the GitHub ruleset as the two controls that hold when a hook fails.
+
 ## [0.6.0] - 2026-12-08
 
 Gandalf now reads a codebase's real architecture before holding it to anything, and reviews any stack against one stack-agnostic baseline. An MVC or layered Java app no longer gets hexagonal findings, and a .NET, Kotlin Android, PHP or Go team gets architecture-aware reviews without a stack pack ([ADR 0006](docs/adr/0006-detect-architecture-before-standards.md)).
