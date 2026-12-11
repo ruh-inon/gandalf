@@ -177,3 +177,21 @@ test('GUIDE.md names every skill and every guard rule', () => {
     }
   }
 });
+
+test('reviews hold code to its own architecture style, never one it does not use', () => {
+  // ADR 0006: detect the style first; the Java pack's hexagonal section applies only to ports-and-adapters code.
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const review = read('skills/code-review/SKILL.md');
+  for (const ref of ['standards-detect.js --brief', '../standards-detect/architecture-styles.md', '../standards-detect/best-practices.md']) {
+    assert.ok(review.includes(ref), `code-review must use ${ref}`);
+  }
+  assert.match(read('skills/java-spring-hexagonal-review/SKILL.md'), /section 2 applies only to ports-and-adapters code[\s\S]*Never suggest moving to hexagonal/);
+  assert.match(read('skills/java-spring-hexagonal-review/checklist.md'), /## 2\. Hexagonal boundaries\n\nOnly where the project's recorded style/);
+  assert.match(read('agents/java-spring-hexagonal-reviewer.md'), /never flag code for not being hexagonal/);
+  const reviewer = read('agents/standards-reviewer.md');
+  assert.match(reviewer, /`Style:` line/);
+  assert.match(reviewer, /best-practices\.md/);
+  assert.match(reviewer, /Never flag code for not following a style the project doesn't use/);
+  assert.match(read('skills/setup-project/standards-template.md'), /- Style \(what the code does today/);
+  assert.match(read('skills/standards-check/SKILL.md'), /Never audit against a style the code doesn't use/);
+});

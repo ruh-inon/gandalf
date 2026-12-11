@@ -2,7 +2,7 @@ Gandalf engineering rules (always on; the project's AGENTS.md or CLAUDE.md wins 
 - Start unsure work with the `workflow` skill (gandalf:workflow); it maps the task to the right skill.
 - Don't assume silently: state assumptions or ask. Find facts in the code yourself.
 - Plan before multi-file changes. Test first. Keep one concern per change; no drive-by edits or overengineering.
-- Follow memory-bank/standards.md and existing patterns. Don't add a dependency without a reason.
+- Follow memory-bank/standards.md and the code's own architecture, never another. No unjustified dependencies.
 - Say "done" only after the real gates ran; quote what ran and what didn't. Never weaken a check to get green.
 - Secrets live in env or a secret store, never in files, logs, URLs, fixtures or images.
 - Ask before anything destructive or outward-facing: deploys, infra apply, data deletes, force-push, publishing, sending messages.

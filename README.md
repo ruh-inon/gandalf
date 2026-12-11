@@ -145,10 +145,11 @@ Two steps are never skipped: review, and running the real checks before saying "
 
 | | |
 |---|---|
-| Skills | 19 Gandalf skills, from a fuzzy idea to a safe release |
+| Skills | 20 Gandalf skills, from a fuzzy idea to a safe release |
 | Agents | 6 read-only reviewers and advisors |
 | Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
-| Stack packs | 1: Java and Spring Boot, hexagonal (`gandalf:java-spring-hexagonal-review`). The core stays stack-agnostic; packs carry each stack's standards, and your repo's standards override them ([ADR 0003](docs/adr/0003-stack-packs.md)) |
+| Any stack | Gandalf reads your code's real architecture (MVC, layered, hexagonal, MVVM, feature modules...) and holds new code to it, over a stack-agnostic baseline for clean code, errors, security, tests and observability. It never imposes a style your code doesn't use ([ADR 0006](docs/adr/0006-detect-architecture-before-standards.md)) |
+| Stack packs | 1: Java and Spring Boot (`gandalf:java-spring-hexagonal-review`), with hexagonal rules only for hexagonal code. The core stays stack-agnostic; packs carry each stack's standards, and your repo's standards override them ([ADR 0003](docs/adr/0003-stack-packs.md)) |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
 | Index | [`SKILLS.md`](SKILLS.md): every skill, when to use it, in workflow order |
 
@@ -169,8 +170,9 @@ Two steps are never skipped: review, and running the real checks before saying "
 | Debug | Describe the bug: Gandalf finds the root cause before it changes code |
 | Review | `gandalf:code-review` (light pass for small diffs; standards, spec gaps, security, tests in parallel otherwise; judged against the base branch's standards) |
 | Implementation gaps | `gandalf:gap-check` |
+| Set standards from your real code | `gandalf:standards-detect` (finds your architecture and existing rules, drafts `memory-bank/standards.md`, saves on your yes) |
 | Standards and patterns | `gandalf:standards-check` |
-| Java stack pack | `gandalf:java-spring-hexagonal-review` (hexagonal boundaries, JPA, transactions, threading, migrations, API compatibility; `gandalf:code-review` adds it on Java diffs) |
+| Java stack pack | `gandalf:java-spring-hexagonal-review` (boundaries, hexagonal where you use it, JPA, transactions, threading, migrations, API compatibility; `gandalf:code-review` adds it on Java diffs) |
 | QA | `gandalf:qa-test-plan`, `gandalf:qa-fix` |
 | Ship | `gandalf:deploy-check`, then finish the branch and open the PR |
 | Tell people | `gandalf:update <exec\|pm\|po\|qa\|devops\|ux\|eng>` |
