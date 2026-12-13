@@ -13,7 +13,7 @@ const path = require('path');
 
 const SKIP_DIRS = new Set([
   '.git', '.hg', '.svn', 'node_modules', 'bower_components', 'vendor', 'build', 'dist', 'target', 'obj', '.gradle', '.idea', '.vscode', '.venv', 'venv', '__pycache__', 'pods', 'deriveddata', 'coverage',
-  '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', 'tmp', 'generated', '.dart_tool', 'storage',
+  '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', 'tmp', 'generated', '.dart_tool',
   'third_party', '.terraform', 'memory-bank', '.pytest_cache', '.mypy_cache', '.angular',
 ]);
 
@@ -38,6 +38,19 @@ const MANIFESTS = [
   [/^(pyproject\.toml|requirements\.txt|setup\.py|Pipfile)$/, 'python'], [/^Gemfile$/, 'ruby'], [/^Cargo\.toml$/, 'rust'],
   [/^Package\.swift$/, 'swift'], [/^pubspec\.yaml$/, 'dart'], [/^mix\.exs$/, 'elixir'],
 ];
+// Ecosystems that build one solution from many project files (a Maven or Gradle build, a .NET solution, a Cargo
+// workspace, a Swift package): their build files make one unit, at the folder they all share. In every other ecosystem
+// each build file is a package of its own, so a full-stack repo's backend/ and frontend/ are two units.
+const SOLUTION_ECOS = new Set(['jvm', 'dotnet', 'rust', 'swift']);
+// A package.json that names no package, dependencies or workspaces only marks a folder ({"type": "module"}).
+function declaresPackage(text) {
+  try {
+    const j = JSON.parse(text);
+    return Boolean(j && typeof j === 'object' && (j.name || j.dependencies || j.devDependencies || j.workspaces));
+  } catch {
+    return /"(name|dependencies|devDependencies|workspaces)"\s*:/.test(text);
+  }
+}
 // Frameworks, from what a manifest declares.
 const FRAMEWORKS = [
   ['Spring Boot', 'jvm', /spring-boot/], ['Android', 'jvm', /com\.android\.(application|library)|androidx\./],
@@ -238,6 +251,7 @@ function walk(root, maxFiles) {
         const lower = e.name.toLowerCase();
         if (SKIP_DIRS.has(lower) || e.name.endsWith('.xcodeproj') || e.name.endsWith('.egg-info')) continue;
         if (OUTPUT_DIRS.has(lower) && !SOURCE_TREE.test(rel)) continue;
+        if (lower === 'storage' && isLaravelStorage(path.join(root, childRel))) continue;
         dirs.push(childRel);
         stack.push(childRel);
       } else if (e.isFile()) {
@@ -247,6 +261,13 @@ function walk(root, maxFiles) {
     }
   }
   return { files, dirs, truncated };
+}
+
+// Laravel's storage/ holds caches, logs and sessions; a Go or Node storage/ package is code.
+function isLaravelStorage(full) {
+  return ['framework', 'logs'].some((d) => {
+    try { return fs.statSync(path.join(full, d)).isDirectory(); } catch { return false; }
+  });
 }
 
 function commonDir(paths) {
@@ -300,6 +321,7 @@ function analyseUnit(root, unit, budget) {
       byDir.get(relDir).add(sr);
     }
     if (segs.length) unit.internal.dirs.add(norm(segs[0]));
+    if (segs.length > 1 && norm(segs[0]) === 'src') unit.internal.dirs.add(norm(segs[1])); // src layout: import allocation, not src
     if (budget.reads <= 0) continue;
     budget.reads--;
     const lang = LANGS[path.posix.extname(file).toLowerCase()];
@@ -558,30 +580,46 @@ function detect(root, opts = {}) {
   const { files, dirs, truncated } = walk(root, maxFiles);
   const report = { root, files: files.length, truncated, units: [], standards: { docs: [], adrs: [], lint: [], archTests: [], ci: [] } };
 
-  // Units: per ecosystem, the common folder of its build files; each file belongs to the deepest unit holding it.
-  const byEco = {};
+  // Units. A solution ecosystem's build files make one unit at the folder they share; any other build file starts a
+  // unit of its own, except one in a test or fixture folder (ignored), a package.json that only marks a folder, one
+  // beside a solution's project file (an ASP.NET project's asset package.json), and one in src/ under a package of
+  // the same ecosystem. Each file belongs to the deepest unit holding it.
+  const dirOf = (f) => (path.posix.dirname(f) === '.' ? '' : path.posix.dirname(f));
   const manifestFiles = [];
+  const manifestText = new Map();
+  const solutionDirs = {};
+  const packageDirs = {};
   for (const f of files) {
-    const name = path.posix.basename(f);
-    const hit = MANIFESTS.find(([re]) => re.test(name));
-    if (hit) {
-      (byEco[hit[1]] = byEco[hit[1]] || []).push(path.posix.dirname(f) === '.' ? '' : path.posix.dirname(f));
-      manifestFiles.push([f, hit[1]]);
+    const hit = MANIFESTS.find(([re]) => re.test(path.posix.basename(f)));
+    if (!hit) continue;
+    const eco = hit[1];
+    if (SOLUTION_ECOS.has(eco)) (solutionDirs[eco] = solutionDirs[eco] || []).push(dirOf(f));
+    else if (TEST_FILE.test(f)) continue;
+    else {
+      manifestText.set(f, readHead(path.join(root, f), 262144));
+      if (eco !== 'node' || declaresPackage(manifestText.get(f))) (packageDirs[eco] = packageDirs[eco] || new Set()).add(dirOf(f));
+    }
+    manifestFiles.push([f, eco]);
+  }
+  const besideSolution = new Set(Object.values(solutionDirs).flat());
+  const unitMap = new Map();
+  const addUnit = (dir) => { if (!unitMap.has(dir)) unitMap.set(dir, emptyUnit(dir)); };
+  for (const ds of Object.values(solutionDirs)) addUnit(commonDir(ds));
+  for (const ds of Object.values(packageDirs)) {
+    for (const d of ds) {
+      if (besideSolution.has(d)) continue;
+      if (path.posix.basename(d) === 'src' && ds.has(dirOf(d))) continue;
+      addUnit(d);
     }
   }
-  const unitMap = new Map();
-  for (const ds of Object.values(byEco)) {
-    const dir = commonDir(ds);
-    if (!unitMap.has(dir)) unitMap.set(dir, emptyUnit(dir));
-  }
-  if (!unitMap.has('')) unitMap.set('', emptyUnit(''));
+  addUnit('');
   const unitDirs = [...unitMap.keys()].sort((a, b) => b.length - a.length);
   const unitOf = (f) => unitMap.get(unitDirs.find((d) => inside(f, d)));
 
   for (const [f, eco] of manifestFiles) {
     const u = unitOf(f);
     u.manifests.push(relTo(f, u.dir) || f);
-    const text = readHead(path.join(root, f), 262144);
+    const text = manifestText.has(f) ? manifestText.get(f) : readHead(path.join(root, f), 262144);
     u.manifestText += `\n${text}`;
     for (const [name, e, re] of FRAMEWORKS) if (e === eco && re.test(text) && !u.frameworks.includes(name)) u.frameworks.push(name);
     if (eco === 'go') u.internal.goModule = u.internal.goModule || (text.match(/^module\s+(\S+)/m) || [])[1] || null;
@@ -634,9 +672,11 @@ function detect(root, opts = {}) {
   s.lint = s.lint.slice(0, 12);
 
   const budget = { reads: opts.maxReads || 4000 };
-  // Units with almost no code (a tooling package.json at the root) are noise, unless nothing bigger exists.
+  // Units with almost no code are noise, unless nothing bigger exists. So is a workspace root's own handful of scripts
+  // once its packages are units of their own: a unit holding other units needs ten source files of its own.
   const all = [...unitMap.values()].sort((a, b) => b.sourceFiles - a.sourceFiles);
-  const units = all.filter((u) => u.sourceFiles >= 3);
+  const holdsUnits = (u) => unitDirs.some((d) => d !== u.dir && inside(d, u.dir));
+  const units = all.filter((u) => u.sourceFiles >= (holdsUnits(u) ? 10 : 3));
   if (!units.length) units.push(all[0]);
   for (const u of units.slice(0, 6)) {
     analyseUnit(root, u, budget);
@@ -685,7 +725,10 @@ function format(r) {
     lines.push(`  Hexagonal rules apply: ${HEX[u.hexagonalRules]}`);
     lines.push('');
   }
-  if (r.omittedUnits.length) lines.push(`Not analysed (smaller units): ${r.omittedUnits.join(', ')}`, '');
+  if (r.omittedUnits.length) {
+    const more = r.omittedUnits.length - 8;
+    lines.push(`Not analysed (smaller units): ${r.omittedUnits.slice(0, 8).join(', ')}${more > 0 ? ` and ${more} more` : ''}`, '');
+  }
   const s = r.standards;
   lines.push('Existing standards:');
   lines.push(`  Docs and agent rules: ${s.docs.join(', ') || 'none found'}`);
