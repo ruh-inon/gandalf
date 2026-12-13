@@ -1,0 +1,11 @@
+{
+  "node": ["registry.npmjs.org", "registry.yarnpkg.com"],
+  "python": ["pypi.org", "files.pythonhosted.org"],
+  "jvm": ["repo1.maven.org", "repo.maven.apache.org", "services.gradle.org", "downloads.gradle.org", "plugins.gradle.org", "plugins-artifacts.gradle.org"],
+  "dotnet": ["api.nuget.org"],
+  "go": ["proxy.golang.org", "sum.golang.org"],
+  "ruby": ["rubygems.org", "index.rubygems.org"],
+  "php": ["repo.packagist.org"],
+  "rust": ["crates.io", "index.crates.io", "static.crates.io"],
+  "elixir": ["hex.pm", "repo.hex.pm", "builds.hex.pm"]
+}

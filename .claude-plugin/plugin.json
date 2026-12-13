@@ -2,7 +2,7 @@
   "name": "gandalf",
   "displayName": "Gandalf",
   "description": "Turns your AI coding assistant into a careful teammate: it asks before it guesses, tests before it says done, reviews before you merge, guards risky commands and remembers your project. Built on obra/superpowers.",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "author": { "name": "Ruhul", "url": "https://github.com/ruh-inon" },
   "homepage": "https://github.com/ruh-inon/gandalf#readme",
   "repository": "https://github.com/ruh-inon/gandalf",

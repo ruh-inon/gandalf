@@ -160,7 +160,7 @@ It asks before it creates anything, then it:
 1. **Creates the memory bank**, a `memory-bank/` folder for the project's notes, and asks whether to commit it with your code or keep it out of git.
 2. **Writes down your standards.** It reads your real code, drafts `memory-bank/standards.md` and marks anything it guessed, so you can correct it.
 3. **Introduces itself to your tools.** It adds a short Gandalf section to `AGENTS.md`, the file AI coding tools read for project instructions, with your real build, test and lint commands.
-4. **Offers two team settings** for Claude Code, in `.claude/settings.json`: teammates are offered Gandalf when they open the project, and a deny list keeps secret files and force-pushes off limits even if a guard fails. It adds only the ones you say yes to.
+4. **Offers three team settings** for Claude Code, in `.claude/settings.json`: teammates are offered Gandalf when they open the project, a deny list keeps secret files and force-pushes off limits even if a guard fails, and a sandbox to pilot, which keeps tests and installs inside the project. It adds only the ones you say yes to.
 
 It shows you the changes and waits. Nothing is committed until you say so. Then commit it like any other change, so the whole team shares one setup.
 
@@ -397,6 +397,7 @@ If something is blocked and you really need it, run it yourself.
 
 - **Not every tool can pause to ask.** Claude Code shows you a yes or no prompt. Cursor asks before shell commands, but can't pause on file edits yet, so `.env` edits and creating the memory bank are blocked and the other edit checks go through with a note. Codex can't pause at all: risky commands, `.env` edits and creating the memory bank are blocked with a reason, and the other edit checks show a warning.
 - **A seatbelt, not a lock.** If a guard itself crashes or takes longer than 10 seconds, the action goes through, so a bug in Gandalf never blocks your work. Two things hold even then: the deny list that setup offers for Claude Code (no reading secret files, no force-push, checked before any guard), and a GitHub ruleset you add to `main` that requires a PR and blocks force-pushes and deletion.
+- **The done gate (Claude Code).** When a turn changes files and the project's checks from `AGENTS.md` haven't passed since, you're told which ones didn't run. Set `- Done gate: enforce` in `AGENTS.md` to send the agent back to run them instead. Gandalf never runs your commands itself.
 - **The floor guard.** At review and before a release, it flags changes that quietly lower the quality bar: skipped or deleted tests, silenced checks, lower coverage targets, CI steps allowed to fail.
 - **Turning a guard off.** Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or everything with `GANDALF_HOOKS=off`. Only for a real reason, and say so in the PR.
 
@@ -409,6 +410,7 @@ If something is blocked and you really need it, run it yourself.
 |---|---|---|
 | `session-start` | - | Injects the short rules in `hooks/rules.md`, plus the project's `memory-bank/focus.md`, your own `memory-bank/now/<you>.md` and the items in flight (Claude Code, Codex; Cursor loads the rules as a rule, which points at them). A bank another tool made gets a pointer instead, until the user adopts it |
 | `guard-bash` | force-push, including a `+` refspec (lease is fine), `--no-verify`, `rm -rf /` or `~` | push to main/master (by name, `refs/heads/main`, `--all`, or a plain `git push` while on main), `push --mirror`, deleting remote branches or tags, `gh` merges, approvals, repo deletes, renames, settings and API writes, `reset --hard`, `clean -f`, DROP/TRUNCATE, terraform/kubectl/helm changes, reading `.env`, moving, renaming or deleting another tool's memory bank files the user chose to keep (`memory-bank-keep-both`). Git options before the subcommand (`git -C dir push`) don't hide a command. Text a command only carries (a commit message, a search pattern, a PR body, a heredoc saved to a file) isn't read as a command; text a shell runs (`bash -c`, `ssh`, a database client, any command Gandalf doesn't know) still is. `--dry-run` and `--help` pass for terraform, kubectl and helm. |
+| `done-gate` | - | Nothing; it reports. Claude Code only. When a turn changed files and the gates in `AGENTS.md` haven't passed on the code as it is now, the user sees which ones didn't run. `- Done gate: enforce` in `AGENTS.md` sends the agent back to run them once per state of the code; `off` turns it off. It never runs a repo command itself |
 | `guard-edit` | secrets or private keys in new content. A key header with no key after it, AWS's documented `...EXAMPLE` ids and one-character fillers pass, so docs and tests about secrets can be written | editing `.env` files, lint config, adding a check silencer or test skip (`weakened-check`), creating `memory-bank/`, or adding Gandalf's files to a bank another tool made, before the user said yes (`memory-bank-create`), editing kept files from another tool's bank or dropping links to them (`memory-bank-keep-both`). Warns when an edit rewrites most of a shared bank file (`memory-bank-rewrite`) |
 
 **Floor guard.** `node skills/code-review/floor-guard.js [--base <ref>]` diffs the working tree (untracked files included) against the merge base and flags silenced checkers, skipped or deleted tests, lost assertions, stubs and empty catches (multi-line ones too), loosened coverage thresholds, lint, type or test config that got looser, and CI steps allowed to fail. Any change to a file that sets the rules (AGENTS.md, CLAUDE.md, `memory-bank/standards.md`, CODEOWNERS, CI, agent settings) is flagged for a human reviewer. Tightening is silent. It prints the rule and file:line, never the matched text. Exit 0 clean, 1 findings, 2 couldn't run. `code-review` and `deploy-check` run it; it's one dependency-free file, so a project can copy it into CI too.
@@ -508,7 +510,7 @@ superpowers is pinned to one release in both marketplace files (`ref` for the ta
 |---|---|
 | Skills | 20 Gandalf skills, from a fuzzy idea to a safe release |
 | Agents | 6 read-only reviewers and advisors |
-| Hooks | 3 Node scripts, no dependencies, fail-open, one engine for all three tools |
+| Hooks | 4 Node scripts, no dependencies, fail-open, one engine for all three tools |
 | Any stack | Gandalf reads your code's real architecture (MVC, layered, hexagonal, MVVM, feature modules...) and holds new code to it, over a stack-agnostic baseline for clean code, errors, security, tests and observability. It never imposes a style your code doesn't use ([ADR 0006](docs/adr/0006-detect-architecture-before-standards.md)) |
 | Stack packs | 1: Java and Spring Boot (`gandalf:java-spring-hexagonal-review`), with hexagonal rules only for hexagonal code. The core stays stack-agnostic; packs carry each stack's standards, and your repo's standards override them ([ADR 0003](docs/adr/0003-stack-packs.md)) |
 | Floor guard | `skills/code-review/floor-guard.js`: flags changes that quietly lower the quality bar |
@@ -532,6 +534,8 @@ superpowers is pinned to one release in both marketplace files (`ref` for the ta
 | Edit guard | deny and ask | deny (`.env` edits too); other asks go through with a note, since Cursor doesn't enforce ask on edits yet | deny (`.env` edits too); other asks become a warning you and the agent see |
 | Team auto-enable | `.claude/settings.json` | team marketplace setting | each dev installs it once |
 | Deny list (holds when a hook fails) | `.claude/settings.json`, offered by `setup-project` | none yet | none yet; Codex's own sandbox is on by default |
+| Done gate ("done" only after the gates ran) | Stop hook: warns, or sends the agent back with `enforce` | not yet; a rule line | not yet; a rule line |
+| Sandbox profile | strict `sandbox` settings, offered by `setup-project` as a pilot | `.cursor/sandbox.json`, not offered | on by default |
 
 </details>
 

@@ -390,3 +390,26 @@ test('skills, agents and always-on rules are worded plainly, never shouted', () 
     assert.ok(!hit, `${path.relative(ROOT, f)} shouts "${hit && hit[0]}"; say it plainly, or enforce it with a hook or deny rule`);
   }
 });
+
+test('the sandbox profile setup-project offers is strict and lists only plain hosts', () => {
+  const cfg = json('skills/setup-project/project-sandbox.json');
+  assert.deepStrictEqual(Object.keys(cfg), ['sandbox'], 'the sandbox file holds sandbox settings only');
+  const sb = cfg.sandbox;
+  assert.strictEqual(sb.enabled, true);
+  assert.strictEqual(sb.allowUnsandboxedCommands, false, 'strict: a blocked command cannot quietly rerun outside the sandbox');
+  for (const key of ['excludedCommands', 'autoAllowBashIfSandboxed', 'failIfUnavailable']) {
+    assert.ok(!(key in sb), `${key} is each team's call, not a default`);
+  }
+  assert.ok(!sb.filesystem, 'no extra write paths by default');
+  const host = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  const domains = json('skills/setup-project/sandbox-domains.json');
+  const detected = fs.readFileSync(path.join(ROOT, 'skills/standards-detect/standards-detect.js'), 'utf8');
+  for (const [stack, list] of Object.entries(domains)) {
+    assert.ok(detected.includes(`'${stack}'`), `${stack} is not a stack standards-detect reports`);
+    for (const d of list) assert.match(d, host, `${stack}: ${d}`);
+  }
+  for (const d of sb.network.allowedDomains) {
+    assert.match(d, host, d);
+    assert.ok(!d.startsWith('*.'), `${d}: name the host, a wildcard lets a whole domain in`);
+  }
+});

@@ -35,7 +35,7 @@ Hand over the material it needs instead of letting it explore; exploring is wher
 
 | Tool | How |
 |---|---|
-| Claude Code | A fresh-context subagent with the model named (`haiku` for transcription, `sonnet` for work described in prose). An unnamed model inherits yours. For a whole plan, the session model `opusplan` plans on Opus and builds on Sonnet. |
+| Claude Code | A fresh-context subagent with the model named by alias, so it follows each new release: `haiku` for transcription, `sonnet` for work described in prose, `opus` for a build that needs judgement inside a settled design. An unnamed model inherits yours, so a `fable` session pays Fable prices for typing. For a whole plan, the session model `opusplan` plans on Opus and builds on Sonnet. |
 | Cursor | Subagent model choice can silently fall back to the parent. Save the plan, then run it in a new chat set to the cheaper model. |
 | Codex | Subagents inherit the parent's model. Save the plan, then run it with `codex exec` and a cheaper `--model`. |
 

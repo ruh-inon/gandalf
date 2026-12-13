@@ -6,6 +6,35 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+"Say done only after the real gates ran" is now checked by the harness in Claude Code, not only asked for. This finishes the list from the Dec 9 review of the "Rethinking Claude Code Best Practices" talk: 0.7.0 shipped the deny list, hook timeouts and the prompt audit; this release adds the done gate, a sandbox profile to pilot, a fresh verifier for review findings, a CI check and a guide to the settings a plugin can't ship.
+
+### Added
+
+- `done-gate` (Claude Code): a hook on three events. When a turn changes files and the gates in `AGENTS.md` haven't passed on the code as it is now, you see which ones didn't run. A gate counts only when the agent ran it from the repo root, in the foreground, on its own or joined with `&&`, and it exited 0. The hook never runs a repo command itself (hooks run outside the sandbox) and writes nothing to the repo; it keeps a small per-session file in Claude Code's plugin data folder. Notes in `memory-bank/` don't count as changes. It ships as a warning, as rule 5 asks of a new rule: `- Done gate: enforce` in `AGENTS.md` sends the agent back to run the gates, once per state of the code, and `- Done gate: off` or `GANDALF_DISABLED=done-gate` turns it off. A repo whose gates line still holds the `<build>` placeholders stays silent.
+- `setup-project` offers a third Claude Code setting, the sandbox, as a pilot: `project-sandbox.json` (sandbox on, strict, GitHub hosts) plus registry hosts per stack from `sandbox-domains.json`. Tests and installs can then write only in the repo and reach only listed hosts, and Claude Code hides `~/.ssh`, `~/.aws` and other credential folders from them.
+- `setup-project` tells you which gates CI doesn't run, and `deploy-check` flags a gate CI skips or a default branch that doesn't require it.
+- `code-review` hands the merged findings and the diff, nothing else, to one fresh subagent to verify and rank, since the session that wrote the code is the likeliest to wave a finding away. The report ends with a review tier (docs only: CI; ordinary code: one person; auth, payments, migrations, infra, CI or rule files: two). It's advice for CODEOWNERS and rulesets to enforce; an agent still never approves or merges (ADR 0001).
+- GUIDE: the done gate, the sandbox, and a new section on what lives in your own settings or GitHub org: the auto mode `environment` snippet for `~/.claude/settings.json`, review tiers, required CI checks, auto-fix and PR Steward, cloud sessions.
+
+### Changed
+
+- `delegate` names models by alias (`haiku`, `sonnet`, `opus`), so it follows each release, and warns that an unnamed subagent in a `fable` session pays Fable prices for typing.
+
+### Per-repo refresh
+
+Run `setup-project` again to pick up:
+
+- the `- Done gate: warn` line in the `AGENTS.md` block. Without it the gate still warns once the gates line has real commands; the line is there so the team can see and change the mode.
+- the sandbox offer, if you want to pilot it. Linux and WSL2 need `bubblewrap` and `socat`; native Windows can't run it.
+
+### Known limits
+
+- Cursor and Codex don't have the done gate yet. Both have stop hooks that send the agent back, but neither was tried on a real session, so there the rule is still a line the agent reads.
+- It tells changed files by size, time and mode, not content, so an edit that restores a file's timestamp isn't seen. It checks that the gates ran, not that they test the change; a gate the repo made always pass still passes.
+- A gate run with extra arguments (`npm test -- one.test.js`), piped (`| tail`) or in the background doesn't count, on purpose: its exit code doesn't say every gate passed.
+- The sandbox is a seatbelt, not a security boundary: Gandalf's hooks and MCP servers run outside it, and `excludedCommands` entries run with your full access.
 ## [0.8.1] - 2026-12-13
 
 The README now welcomes people who have never used a plugin or a skill, and Gandalf is ready to be listed in Claude's plugin directory. Nothing an agent does has changed: no skill, agent, rule or hook was touched, so this is a patch release for the Claude manifest's new description and listing fields. No per-repo refresh: nothing `setup-project` writes has changed.

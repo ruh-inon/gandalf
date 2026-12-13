@@ -35,8 +35,8 @@ It will:
 - adopt a memory bank another tool made, if the repo has one (like Cline's `activeContext.md` and `progress.md`). You get one short card with its recommendation and why: switch to Gandalf with your files archived unchanged, keep both side by side, or not now. Nothing changes until you pick.
 - move an older Gandalf `docs/` layout into the bank, if the repo has one. It asks first here too, and leaves your product docs where they are. A `docs/` Gandalf didn't make stays put; the bank links to it.
 - draft `memory-bank/standards.md` from your real code with `standards-detect`. It works out the architecture you already use (MVC, layered, hexagonal, MVVM, feature modules...) and the rules you already have, and writes those down, not someone else's ideal. Anything it guessed is marked `(inferred - confirm)` and any new rule it proposes `(suggested - confirm)`, so check those. It saves nothing until you say yes.
-- add a short Gandalf block to `AGENTS.md` with your real build, test and lint commands
-- offer `.claude/settings.json`, so Claude Code teammates get Gandalf when they open the repo
+- add a short Gandalf block to `AGENTS.md` with your real build, test and lint commands, and tell you which of them CI doesn't run
+- offer three Claude Code settings for `.claude/settings.json`, each on its own yes: auto-install, so teammates get Gandalf when they open the repo; the deny list (see [What the guards do](#4-what-the-guards-do)); and the sandbox, as a pilot
 
 It shows you the changes and waits. Nothing is committed until you say so. Then commit it like any other change, so the whole team shares the same setup.
 
@@ -160,6 +160,23 @@ The guards are a seatbelt, not a lock. They fail open: if a hook crashes or runs
 - **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh` or `~/.aws`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
 - **A GitHub ruleset.** Protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
 
+**The sandbox (Claude Code, pilot)**
+
+The deny list stops the agent reading `.env`, but not a test or a package it installs. The sandbox does: shell commands, and every program they start, can only write inside the repo and reach the hosts you list, and Claude Code already hides `~/.ssh`, `~/.aws` and other credential folders from them. `setup-project` offers a strict profile: a blocked command fails instead of quietly rerunning outside the sandbox.
+
+- Try it on one repo for a week before offering it to every team.
+- Linux and WSL2 need `bubblewrap` and `socat`; macOS works as is; native Windows can't.
+- An install that fails on a new host: add the host to `sandbox.network.allowedDomains`. A tool that can't run sandboxed, like `docker`: add it to `sandbox.excludedCommands`, knowing it then runs with your full access.
+- It's a seatbelt, not a security boundary. Gandalf's hooks and MCP servers run outside it.
+
+**Done gate (Claude Code)**
+
+The rule "say done only after the real gates ran" is checked, not just asked for. When a turn changes files and the gates in `AGENTS.md` haven't passed on the code as it is now, you get a line saying which ones didn't run (`done-gate`). It only counts a gate the agent ran from the repo root, in the foreground, on its own or joined with `&&`, that exited 0. It never runs your commands itself, and `memory-bank/` notes don't count as changes.
+
+- `- Done gate: enforce` in `AGENTS.md` sends the agent back to run the gates instead, once per state of the code; stopping again lets it through with the warning.
+- `- Done gate: off`, or `GANDALF_DISABLED=done-gate`, turns it off.
+- Cursor and Codex don't have it yet; there the rule is still a line the agent reads.
+
 **Floor guard (at review and before deploy)**
 
 `code-review` and `deploy-check` run the floor guard. It flags changes that quietly lower the quality bar:
@@ -175,7 +192,7 @@ For each finding, fix it or write in the PR why it's needed. Making the bar stri
 
 **Turning a guard off**
 
-Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`.
+Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`, `done-gate`.
 
 ## 5. What it leaves to you
 
@@ -224,7 +241,30 @@ How it works:
 
 Never put secrets or personal data in it. The memory check fails on anything that looks like a secret.
 
-## 7. When something feels off
+## 7. Claude Code settings a plugin can't ship
+
+Some of the best controls live in your own settings or your GitHub org, not in a repo, so Gandalf can only point at them.
+
+- **Tell auto mode what you trust.** Auto mode trusts only the repo you're in and its remotes, so pushes to your other repos or writes to a team bucket get blocked. Claude Code ignores `autoMode` in a repo's settings on purpose: put it in `~/.claude/settings.json`, or in managed settings for the whole team. Run `/auto-mode-setup` to draft it, or write it yourself in plain sentences, then check it with `claude auto-mode critique`:
+
+  ```json
+  {
+    "autoMode": {
+      "environment": [
+        "$defaults",
+        "Source control: github.com/<your-org> and all repos under it",
+        "Staging deploys are routine; anything that touches production is sensitive"
+      ]
+    }
+  }
+  ```
+
+- **Review tiers.** `code-review` ends with a review tier: docs only needs CI, ordinary code one person, auth, payments, migrations, infra, CI or rule files two. It's advice. Enforce it with CODEOWNERS and a ruleset that requires those reviews; an agent never approves or merges.
+- **CI is the control every change passes.** Make the default branch require the checks that run your `AGENTS.md` gates. `deploy-check` flags a gate CI skips.
+- **Auto-fix and PR Steward.** With the Claude GitHub App on a repo, Claude can watch a PR and fix CI failures and review comments (`/autofix-pr` from the terminal). PR Steward (Team and Enterprise, beta) works on PRs too and never approves or merges. Both are GitHub and org settings, and neither replaces a human review.
+- **Cloud sessions.** Each runs in a fresh VM from a saved environment: a setup script installs dependencies, network access is Limited by default (package registries, GitHub and cloud SDKs), and environment variables hold what the session needs. Keep production credentials out of it.
+
+## 8. When something feels off
 
 | Problem | Try this |
 |---|---|
