@@ -126,7 +126,7 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 
 **Asks you first**
 
-- pushing straight to `main` or `master`, including a plain `git push` while you're on main
+- pushing straight to `main` or `master`, including a plain `git push` while you're on main. To protect more branches, set `GANDALF_PROTECTED_BRANCHES=develop,release/*` (comma-separated, `*` for any text) in the environment, for example in the repo's `.claude/settings.json` under `env`. It only adds to main and master
 - `git push --mirror`, which can overwrite or delete every branch on the remote (`push-mirror`)
 - deleting a branch or tag on the remote (`push-delete`)
 - `gh` commands that change the repo on GitHub: merging or approving a PR, deleting, renaming, archiving or editing the repo, deleting a release, and API writes (`gh-remote`)
@@ -138,6 +138,14 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 - changing lint config
 - adding a check silencer or a test skip (`@ts-ignore`, `eslint-disable`, `# noqa`, `it.skip` and friends)
 - creating `memory-bank/` by writing into it, or adding Gandalf's files to a bank another tool made, before you've said yes
+
+**Warns, for now**
+
+A new rule warns for one release before it may ask, so a false alarm can't stall every project at once. These warn in Claude Code and Codex, and stay silent in Cursor, which can't show a warning before a shell command without stopping it:
+
+- deploys and changes to running workloads: `pulumi up`, `cdk deploy`, `kubectl` patch, scale, drain and `rollout restart`, `helm` install and rollback, `gh workflow run` (`deploy-run`)
+- a command that holds what looks like a secret, a heredoc saved to a file included (`secret-in-command`)
+- a shell command that writes to a `.env` file (`env-write`) or to lint config (`lint-config-write`): a redirect, `tee`, `cp`, `mv`, `sed -i` or `dd`
 
 **Talking about a command is fine**
 
@@ -193,7 +201,7 @@ For each finding, fix it or write in the PR why it's needed. Making the bar stri
 
 **Turning a guard off**
 
-Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`, `done-gate`.
+Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `deploy-run`, `secret-in-command`, `env-write`, `lint-config-write`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`, `done-gate`.
 
 ## 5. What it leaves to you
 

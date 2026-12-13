@@ -128,6 +128,11 @@ function verdict(h, kind, hits) {
   const decision = chosen[0].decision;
   const reasons = [...new Set(chosen.map((r) => r.reason))].join(' ');
   const msg = `[gandalf] ${reasons}${decision === 'deny' && chosen.some((r) => r.fellBack) ? NO_ASK : ''}`;
+  if (h === 'cursor' && decision === 'warn' && kind === 'shell') {
+    // Cursor enforces ask before shell commands and has no warning that lets one through, so a shell warning
+    // would stall the command. Stay silent there instead: a warning must never block.
+    return;
+  }
   if (h === 'cursor') {
     // Cursor doesn't enforce ask on preToolUse yet, so a warning goes out as ask: the edit proceeds.
     write({ permission: decision === 'warn' ? 'ask' : decision, user_message: msg, agent_message: msg });

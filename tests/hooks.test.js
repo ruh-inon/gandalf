@@ -855,3 +855,49 @@ test('each tool hook file calls existing scripts with its own --harness', () => 
     }
   }
 });
+
+// --- Deploys, secrets in commands and shell writes warn first (0.10.0) -------
+const NEW_WARNS = [
+  'pulumi up --yes', 'cdk deploy', 'kubectl scale deploy api --replicas=0', 'kubectl drain node-1', 'kubectl rollout restart deploy/api', 'helm install api ./chart', 'gh workflow run deploy.yml',
+  'echo KEY=1 > .env', 'cp .env.example .env', 'tee -a .env.local < x', "sed -i 's/error/off/' .eslintrc.json", 'mv eslint.config.new.js eslint.config.js',
+];
+const STILL_PASS = [
+  'aws s3 ls', 'aws s3 rm --help', 'aws ec2 describe-instances', 'gcloud compute instances list', 'az group list', 'pulumi preview', 'cdk diff',
+  'psql -c "DELETE FROM users WHERE id = 1"', 'psql -c "DELETE FROM users u WHERE u.id = 1"', 'grep -rn "DELETE FROM users" src/',
+  'echo "aws ec2 terminate-instances and pulumi up" >> notes.md', 'gh workflow list', 'cp .env backup.txt', 'cp .env.example .env.sample',
+  'npm test 2>&1 | tee out.log', 'cat .eslintrc.json', 'git commit -m "run cdk deploy after merge"',
+];
+const warned = (out) => !!out && /^\[gandalf\] /.test(out.systemMessage || '') && out.hookSpecificOutput.additionalContext === out.systemMessage && out.hookSpecificOutput.permissionDecision === undefined;
+
+test('guard-bash: deploys and shell writes to .env or lint config warn in Claude Code and Codex, and never block', async () => {
+  const token = fakeToken('ghp_', 36);
+  const secrets = [`export TOKEN=${token}`, `cat > config.txt <<'EOF'\napi_key: ${token}\nEOF`];
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...NEW_WARNS, ...secrets])) {
+    assert.ok(warned(out.claude), `claude warns: ${c}`);
+    assert.ok(warned(out.codex), `codex warns: ${c}`);
+    assert.strictEqual(out.cursor, null, `cursor stays silent, since an ask there would stop the command: ${c}`);
+    assert.doesNotMatch(JSON.stringify(out.claude), new RegExp(token), 'never echoes the secret');
+  }
+});
+
+test('guard-bash: the new rules leave everyday commands alone in every tool', async () => {
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, STILL_PASS)) {
+    for (const tool of ['claude', 'cursor', 'codex']) assert.strictEqual(out[tool], null, `${tool}: ${c}`);
+  }
+});
+
+test('guard-bash: GANDALF_PROTECTED_BRANCHES adds branches to main and master, never takes them away', () => {
+  const env = { GANDALF_PROTECTED_BRANCHES: 'develop, release/*' };
+  for (const c of ['git push origin develop', 'git push origin release/1.2', 'git push origin main', 'git push origin HEAD:refs/heads/release/2']) {
+    assert.strictEqual(decision(bash(c, env)), 'ask', c);
+  }
+  for (const c of ['git push origin feat/develop', 'git push origin releases', 'git push origin develop-x']) assert.strictEqual(bash(c, env), null, c);
+  assert.strictEqual(bash('git push origin develop'), null, 'develop is only protected when listed');
+  const plain = exec('guard-bash.js', SHELL_INPUT.claude('git push'), { harness: 'claude', env });
+  assert.strictEqual(plain, null, 'no cwd: a plain push is never guessed');
+  const onDevelop = exec('guard-bash.js', { ...SHELL_INPUT.claude('git push'), cwd: fakeRepo('develop') }, { harness: 'claude', env });
+  assert.strictEqual(decision(onDevelop), 'ask', 'a plain push while on a listed branch asks');
+  assert.strictEqual(decision(bash('git push origin main', { GANDALF_PROTECTED_BRANCHES: '(.*' })), 'ask', 'a list that is not branch names adds nothing and breaks nothing');
+  assert.strictEqual(decision(exec('guard-bash.js', SHELL_INPUT.cursor('git push origin develop'), { harness: 'cursor', env })), 'ask');
+  assert.strictEqual(decision(exec('guard-bash.js', SHELL_INPUT.codex('git push origin develop'), { harness: 'codex', env })), 'deny');
+});
