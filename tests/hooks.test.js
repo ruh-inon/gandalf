@@ -456,10 +456,30 @@ const STILL_STOPS = [
   ['kubectl delete ns prod $(kubectl get ns -o name --dry-run=client)', 'ask'],
   ['kubectl apply -f x --selector="app=x --dry-run=client"', 'ask'],
   ['helm upgrade api ./chart -- --dry-run', 'ask'],
+  // deletes no one can undo: a Pulumi or CDK destroy, Terraform state, cloud CLIs, a DELETE with no WHERE
+  ['pulumi destroy --yes', 'ask'],
+  ['pulumi stack rm dev', 'ask'],
+  ['cdk destroy --force', 'ask'],
+  ['terraform state rm aws_db_instance.main', 'ask'],
+  ['tofu workspace delete staging', 'ask'],
+  ['aws s3 rm s3://backups --recursive', 'ask'],
+  ['aws --profile prod ec2 terminate-instances --instance-ids i-0abc', 'ask'],
+  ['aws rds delete-db-instance --db-instance-identifier main', 'ask'],
+  ['gcloud --project p compute instances delete vm-1 --zone z', 'ask'],
+  ['az group delete -n rg-prod --yes', 'ask'],
+  ['psql -c "DELETE FROM users"', 'ask'],
+  ["psql -c 'DELETE FROM \"users\";'", 'ask'],
+  ['psql -c "DELETE FROM a WHERE id = 1; DELETE FROM b"', 'ask'],
+];
+// Reads, previews, dry runs and a DELETE with a WHERE change nothing that can't be undone.
+const NOT_DESTRUCTIVE = [
+  'aws s3 ls s3://backups', 'aws ec2 describe-instances', 'aws s3 rm s3://b/x --dryrun', 'gcloud compute instances list',
+  'az group list', 'pulumi preview', 'grep -rn "DELETE FROM" src/', 'git commit -m "pulumi destroy and DELETE FROM users"',
+  'mysql -e "DELETE FROM sessions WHERE expires_at < NOW()"', 'psql <<SQL\nDELETE FROM sessions\nWHERE expires_at < now();\nSQL',
 ];
 
 test('guard-bash: text that is only talked about passes in every tool', async () => {
-  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...FALSE_ALARMS, ...ONLY_TEXT])) {
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...FALSE_ALARMS, ...ONLY_TEXT, ...NOT_DESTRUCTIVE])) {
     for (const tool of Object.keys(SHELL_INPUT)) assert.strictEqual(out[tool], null, `${tool}: ${c}`);
   }
 });

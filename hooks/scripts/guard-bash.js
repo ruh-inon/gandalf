@@ -28,8 +28,8 @@ const RULES = [
   { id: 'push-mirror', decision: 'ask', push: (p) => p.mirror, reason: 'git push --mirror makes the remote match this repo exactly, and can overwrite or delete every branch and tag there. Confirm first.' },
   { id: 'push-delete', decision: 'ask', push: (p) => p.deletes, reason: 'This push deletes branches or tags on the remote. Confirm the names first.' },
   { id: 'rm-rf-root', decision: 'deny', test: deletesRoot, reason: 'Recursive delete of a root or home path is blocked.' },
-  { id: 'sql-destructive', decision: 'ask', re: /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i, reason: 'Destructive SQL. Confirm the target and that a backup exists.' },
-  { id: 'infra-apply', decision: 'ask', test: changesInfra, reason: 'Infrastructure change. Confirm environment and plan first.' },
+  { id: 'sql-destructive', decision: 'ask', test: (plain) => SQL_DESTRUCTIVE.test(plain) || deletesEveryRow(plain), reason: 'Destructive SQL. Confirm the target and that a backup exists.' },
+  { id: 'infra-apply', decision: 'ask', test: changesInfra, reason: 'Infrastructure change or delete. Confirm the environment and the plan first.' },
   { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.(?!(?:example|sample|template)(?:\s|$))[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
   { id: 'gh-remote', decision: 'ask', test: (plain) => GH_REMOTE.test(plain) || ghApiWrite(plain), reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
 ];
@@ -46,6 +46,14 @@ function ghApiWrite(plain) {
   });
 }
 
+const SQL_DESTRUCTIVE = /\b(DROP\s+(TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE?)\b/i;
+// DELETE FROM a table with no WHERE before the statement ends empties it. The table name may be quoted.
+const DELETE_FROM = /\bDELETE\s+FROM\s+(?:"[^"\n]*"|`[^`\n]*`|\[[^\]\n]*\]|[\w.$])+([^;'"]*)/gi;
+function deletesEveryRow(plain) {
+  for (const m of plain.matchAll(DELETE_FROM)) if (!/\bWHERE\b/i.test(m[1])) return true;
+  return false;
+}
+
 // Quoted text (a commit message, a heredoc line) is never a flag.
 const unquoted = (cmd) => cmd.replace(/"[^"]*"|'[^']*'/g, '""');
 
@@ -60,10 +68,19 @@ function liveText(cmd) {
   }
 }
 
-// terraform, kubectl or helm changing what is deployed. Asking for help, or a dry run that says so, changes
-// nothing: --dry-run alone, =client, =server or =true. --dry-run=none and =false are real runs.
-const INFRA = /\b(?:terraform|tofu)\s+(?:apply|destroy)\b|\bkubectl\s+(?:delete|apply)\b|\bhelm\s+(?:uninstall|upgrade)\b/;
-const CHANGES_NOTHING = /\s(?:--help|-help|-h|--dry-run(?:=(?:client|server|true))?)(?=\s|$)/;
+// terraform, kubectl or helm changing what is deployed, and deletes no one can undo: a Pulumi or CDK destroy,
+// Terraform state removed or overwritten, a cloud CLI deleting, terminating or deregistering (aws, gcloud, az).
+// Up to four words (a --profile, a service, a resource type) may sit between the CLI and its verb. Asking for help,
+// or a dry run that says so, changes nothing: --dry-run alone, =client, =server or =true, and aws s3's --dryrun.
+// --dry-run=none and =false are real runs.
+const INFRA = new RegExp([
+  /\b(?:terraform|tofu)\s+(?:apply|destroy|state\s+(?:rm|push)|workspace\s+delete)\b/,
+  /\bkubectl\s+(?:delete|apply)\b/, /\bhelm\s+(?:uninstall|upgrade)\b/,
+  /\b(?:pulumi|cdk|cdktf)\s+destroy\b/, /\bpulumi\s+stack\s+rm\b/,
+  /\baws\s+(?:\S+\s+){0,4}?(?:s3\s+(?:rm|rb)\b|(?:delete|terminate|deregister)-[\w-]+)/,
+  /\b(?:gcloud|az)\s+(?:\S+\s+){1,4}?delete\b/,
+].map((r) => r.source).join('|'));
+const CHANGES_NOTHING = /\s(?:--help|-help|-h|--dryrun|--dry-run(?:=(?:client|server|true))?)(?=\s|$)/;
 function changesInfra(plain) {
   return plain.split(/[|;&\n()`]+/).some((seg) => {
     const hit = INFRA.exec(seg);
