@@ -807,10 +807,11 @@ test('hooks fail open on garbage input in every tool', () => {
 
 test('each tool hook file calls existing scripts with its own --harness', () => {
   // Cursor gets its rules from rules/gandalf.mdc instead of a sessionStart hook, so it wires two.
+  // Claude Code also wires the done gate on three events; Cursor and Codex don't have it yet.
   // Each tool finds the plugin its own way: Claude and Codex expand a root variable, Cursor runs
   // plugin hooks from the plugin folder, so its paths are relative.
   const files = {
-    'hooks.json': ['claude', 3, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/'],
+    'hooks.json': ['claude', 6, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/'],
     'hooks-cursor.json': ['cursor', 2, 'node ./hooks/scripts/'],
     'hooks-codex.json': ['codex', 3, 'node "${PLUGIN_ROOT}/hooks/scripts/'],
   };

@@ -161,5 +161,5 @@ function safe(fn) {
 }
 
 module.exports = {
-  readInput, harness, shellCommand, fileEdits, parsePatch, projectDir, effective, verdict, sessionContext, disabled, safe,
+  readInput, harness, shellCommand, fileEdits, parsePatch, projectDir, effective, verdict, sessionContext, disabled, safe, write,
 };
