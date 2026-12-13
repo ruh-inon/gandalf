@@ -15,6 +15,8 @@ Found a security issue? Don't open an issue. See [SECURITY.md](SECURITY.md).
 
 A new skill needs an **observed failure from a real session**: what the agent did wrong, and why an existing skill, a rule line or a hook doesn't fix it. Fix things at the highest level that works: a hook or check first, then a line in an existing skill, and only then a new skill.
 
+A new skill also needs a routing case in `evals/`: a prompt a user would really type, and a grader that checks the skill loaded (copy one of the cases there). A test fails if a skill has none.
+
 Before proposing one, check the rejected list in [ADR 0001](docs/adr/0001-borrow-practices-not-packs.md). Open an issue with the skill proposal template before writing code, so we can agree on the fix level first.
 
 ## Set up
@@ -53,8 +55,9 @@ codex plugin marketplace add "$PWD"                                        # Cod
 3. Use [Conventional Commits](https://www.conventionalcommits.org/): `feat(skill/<name>): ...`, `fix(hooks): ...`, `docs: ...`.
 4. Add a line to [CHANGELOG.md](CHANGELOG.md). If the change needs a version bump, bump all five manifests and `package.json` together (a test checks they match): new skill, agent or hook rule is minor; wording fix is patch; rename or removal is major. If the change touches a file `setup-project` copies into repos (`agents-md-block.md`, `standards-template.md`, `project-settings.json`, `project-permissions.json`), add a `### Per-repo refresh` section to the entry.
 5. Run `npm run check` until it's green, then open the PR and fill in the template.
-6. For a release, and whenever the default model changes, run `/doctor prompt-audit` in Claude Code from this repo (`claude --plugin-dir .`). It reports dated wording, dead paths and contradictions in the skills, agents and rules, and only proposes a diff. Fix what holds up in the same release.
-7. To release, tag the merged commit on `main` as `vX.Y.Z`, then move `stable` to that tag with the command in the README's [maintainer note](README.md#updating). Installs and team repos follow `stable`, so nothing reaches them before that push.
+6. For a release, after you change a skill's `description`, and whenever the default model changes, run the routing evals: Actions > evals > Run workflow (it needs the `ANTHROPIC_API_KEY` secret and costs a few dollars), or locally `claude plugin eval . --tag routing --ablation none --runs 1` for a quick look. A case passes when its skill loads in two of three runs.
+7. For a release, and whenever the default model changes, run `/doctor prompt-audit` in Claude Code from this repo (`claude --plugin-dir .`). It reports dated wording, dead paths and contradictions in the skills, agents and rules, and only proposes a diff. Fix what holds up in the same release.
+8. To release, tag the merged commit on `main` as `vX.Y.Z`, then move `stable` to that tag with the command in the README's [maintainer note](README.md#updating). Installs and team repos follow `stable`, so nothing reaches them before that push.
 
 Running `floor-guard.js` on this repo flags its own patterns and test fixtures. That's expected; there's no ignore marker on purpose.
 

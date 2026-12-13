@@ -560,6 +560,7 @@ rules/            gandalf.mdc: Cursor's always-on rule, generated from hooks/rul
 docs/adr/         decisions about Gandalf itself
 scripts/          build-skills-index.js (SKILLS.md, rules/gandalf.mdc)
 tests/            structure, hook, floor-guard and memory-bank tests (node --test)
+evals/            routing evals: does a plain request load the right skill (claude plugin eval)
 ```
 
 </details>

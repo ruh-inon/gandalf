@@ -24,7 +24,7 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 |---|---|---|
 | The full agent-skills pack | Addy | Overlaps superpowers and adds a second router |
 | Anti-rationalization tables in every skill | Addy | superpowers already has them for the build loop; would triple skill size |
-| Routing and behaviour evals | Addy | Add when a skill fails to fire in a real session |
+| Behaviour evals (did the skill do its job well) | Addy | Add when a skill misbehaves in a real session. Routing evals were taken up in [ADR 0008](0008-routing-evals.md) |
 | Frontend, web perf, a11y, DevTools skills | Addy | Per project: `npx skills add addyosmani/agent-skills --skill <name>` |
 | Wayfinder, triage, setup wizard | Matt | Tied to an issue tracker; Gandalf keeps tickets in git |
 | Glossary and domain-modeling skills | Matt | Candidate for DDD-heavy repos only |

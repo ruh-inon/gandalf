@@ -430,3 +430,51 @@ test('the CI checks setup-project offers pin every action by commit and read not
   for (const job of ['secret-scan', 'dependency-scan', 'floor-guard']) assert.match(text, new RegExp(`^ {2}${job}:$`, 'm'), job);
   assert.match(text, /floor-guard\.js --base/);
 });
+
+test('routing evals: every model-invoked skill has a case, and every case is well formed', () => {
+  const evalsDir = path.join(ROOT, 'evals');
+  const skills = fs.readdirSync(path.join(ROOT, 'skills'));
+  const invoked = skills.filter((s) => fm(path.join(ROOT, 'skills', s, 'SKILL.md'))['disable-model-invocation'] !== 'true');
+  const PROMPT_KEYS = new Set(['schema_version', 'name', 'description', 'tags', 'plugins', 'runs', 'expected_outcome', 'model', 'max_turns', 'timeout_seconds', 'allowed_tools', 'disallowed_tools', 'append_system_prompt', 'env']);
+  const GRADER_TYPES = new Set(['regex', 'tool_used', 'tool_order', 'file_exists', 'llm', 'baseline']);
+  const keysOf = (text) => [...(text.match(/^---\n([\s\S]*?)\n---/) || ['', ''])[1].matchAll(/^([\w-]+):/gm)].map((m) => m[1]);
+  const covered = new Set();
+  const cases = fs.readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'results' && e.name !== 'mocks');
+  assert.ok(cases.length >= invoked.length, 'evals/ has fewer cases than skills');
+  for (const c of cases) {
+    const dir = path.join(evalsDir, c.name);
+    const prompt = fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8');
+    for (const k of keysOf(prompt)) assert.ok(PROMPT_KEYS.has(k), `${c.name}: unknown prompt.md key ${k}`);
+    assert.match(prompt, /^tags: \[routing/m, `${c.name}: tag it routing so the workflow runs it`);
+    assert.doesNotMatch(prompt, /gandalf:/, `${c.name}: a prompt names no skill; it's phrased the way a user would type it`);
+    const graders = fs.readdirSync(path.join(dir, 'graders')).filter((f) => f.endsWith('.md'));
+    assert.ok(graders.length > 0, `${c.name}: no grader`);
+    for (const g of graders) {
+      const text = fs.readFileSync(path.join(dir, 'graders', g), 'utf8');
+      const type = (text.match(/^type: (\S+)/m) || [])[1];
+      assert.ok(GRADER_TYPES.has(type), `${c.name}/${g}: unknown grader type ${type}`);
+      assert.notStrictEqual(type, 'llm', `${c.name}/${g}: routing cases use free graders only (ADR 0008)`);
+      const match = (text.match(/^input_match: '(.*)'$/m) || [])[1];
+      if (!match || /^max: 0$/m.test(text)) continue;
+      const names = match.match(/\(\?:gandalf:\)\?(?:\(\?:)?([\w|-]+)\)?"/)[1].split('|');
+      for (const n of names) {
+        assert.ok(invoked.includes(n), `${c.name}: grader names ${n}, which isn't a model-invoked skill`);
+        covered.add(n);
+      }
+    }
+  }
+  for (const s of invoked) assert.ok(covered.has(s), `skill ${s} has no routing case in evals/`);
+  assert.match(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8'), /^evals\/results\/$/m);
+});
+
+test('the evals workflow is manual, read-only, pinned and capped', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/evals.yml'), 'utf8');
+  const on = wf.match(/^on:\n([\s\S]*?)^\S/m)[1];
+  assert.match(on, /^ {2}workflow_dispatch:/m);
+  assert.doesNotMatch(on, /^ {2}(push|pull_request|pull_request_target|schedule):/m, 'evals bill a real key; run them by hand only');
+  assert.match(wf, /^permissions:\n {2}contents: read$/m);
+  for (const [, ref] of wf.matchAll(/uses: \S+@(\S+)/g)) assert.match(ref, /^[0-9a-f]{40}$/, 'pin actions by commit');
+  assert.match(wf, /@anthropic-ai\/claude-code@\d+\.\d+\.\d+\b/, 'pin the Claude Code version');
+  for (const flag of ['--trust-plugin', '--max-cost-usd', '--no-publish', '--model', '--ablation none']) assert.ok(wf.includes(flag), `evals workflow lacks ${flag}`);
+  assert.strictEqual((wf.match(/secrets\./g) || []).length, 1, 'the key reaches one step only');
+});
