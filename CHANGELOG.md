@@ -8,6 +8,10 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ### Changed
 
+- README tightened so each thing is said once. The skill-calling syntax is one table in "Use it" (it was in four places); how Gandalf asks is explained once (it was in five); the floor guard, process sizing, "you don't need skill names" and adopting another tool's notes each have one home, with links from the rest. Terms are consistent: skill, reviewer, guard, memory bank. The "Asks you first" guard column no longer mixes in warnings, "forge guards" is now "GitHub protections", and the troubleshooting table covers an empty `/gandalf` list. No command, rule or skill changed.
+
+### Changed
+
 - README: the opening speaks to every reader the same way. "New here? Welcome" and the four-word glossary are gone; a short "Why Gandalf" says the problem and the fix, and the text up to Install uses shorter, plainer sentences. The Install section adds a line to paste into your AI tool, which follows the Install section from the released README, shows each command first and waits for a yes.
 
 ## [0.10.0] - 2026-12-13
