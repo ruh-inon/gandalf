@@ -6,6 +6,10 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
+The README now welcomes people who have never used a plugin or a skill, and Gandalf is ready to be listed in Claude's plugin directory. Nothing an agent does has changed: no skill, agent, rule or hook was touched, so this is a patch release for the Claude manifest's new description and listing fields. No per-repo refresh: nothing `setup-project` writes has changed.
+
 ### Added
 
 - Listing details for Claude's plugin directory, which shows plugins in claude.ai, Cowork and Claude Code. The Claude manifest now carries a display name, an icon, and links to the README, the user guide and the issue tracker. The directory builds the listing from them. Claude Code ignores them, so an install from this repo's marketplace doesn't change. A test checks the links and the icon (a square PNG in a size the directory takes), because the directory reads the icon once and a later release can't swap it.
