@@ -131,8 +131,9 @@ Gandalf runs small safety checks on every command and file edit. They're fast an
 - deleting a branch or tag on the remote (`push-delete`)
 - `gh` commands that change the repo on GitHub: merging or approving a PR, deleting, renaming, archiving or editing the repo, deleting a release, and API writes (`gh-remote`)
 - `git reset --hard` and `git clean -f`
-- `DROP` or `TRUNCATE`
+- `DROP`, `TRUNCATE`, or a `DELETE FROM` with no `WHERE`
 - `terraform` or `tofu` apply and destroy, `kubectl` apply and delete, `helm` upgrade and uninstall
+- deletes no one can undo: `pulumi destroy`, `cdk destroy`, removing Terraform state, and `aws`, `gcloud` or `az` commands that delete, terminate or deregister
 - reading or editing a `.env` file
 - changing lint config
 - adding a check silencer or a test skip (`@ts-ignore`, `eslint-disable`, `# noqa`, `it.skip` and friends)
@@ -144,7 +145,7 @@ The shell rules read what will run, not what a command only carries.
 
 - A commit message, a search pattern, a PR body or a note saved to a file can name `git push --force` without a stop.
 - Text a shell runs is still read: `bash -c "..."`, `ssh host "..."`, a database client, any command Gandalf doesn't know, and a file that is saved and then run on the same line. So is a commit message when the same line goes on to run something Gandalf doesn't know, because that command could read the message back.
-- `--dry-run` and `--help` pass for terraform, kubectl and helm.
+- `--dry-run` and `--help` pass for terraform, kubectl and helm, and so does `aws s3`'s `--dryrun`.
 - In file content, a key header with no key after it, AWS's documented example ids (ending in `EXAMPLE`) and fillers of one repeated character pass, so you can write docs and tests about secrets.
 
 **Not every tool can ask**
@@ -169,7 +170,7 @@ The guards are a seatbelt, not a lock. They fail open: if a hook crashes or runs
 - lower coverage thresholds, and looser lint, TypeScript or test config
 - new entries in ignore, baseline or allowlist files
 - CI steps allowed to fail (`continue-on-error`, `|| true`)
-- any change to a rule file (`AGENTS.md`, `CLAUDE.md`, `memory-bank/standards.md`, CODEOWNERS, CI, agent settings). A person should review these.
+- any change to a rule file (`AGENTS.md`, `CLAUDE.md`, `memory-bank/standards.md`, the team's `memory-bank/focus.md`, CODEOWNERS, CI, agent settings). A person should review these.
 
 For each finding, fix it or write in the PR why it's needed. Making the bar stricter is never flagged. A project can also copy `floor-guard.js` into its CI.
 

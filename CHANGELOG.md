@@ -6,6 +6,22 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-13
+
+Follow-ups from the December production-readiness review. `standards-detect` splits a monorepo into the apps and packages it really holds, the shell guard asks before a few more deletes no one can undo, two teammates whose names have no Latin letters no longer share one now file, and a change to the team focus needs a human reviewer. No skill, agent or rule was added. No per-repo refresh: nothing `setup-project` writes has changed.
+
+### Fixed
+
+- `standards-detect`: each `package.json`, `pyproject.toml`, `go.mod`, `composer.json`, `Gemfile`, `pubspec.yaml` or `mix.exs` now starts a unit of its own, so a full-stack repo reads as a Python backend and a React frontend instead of one unit at the root with both stacks (root workspace and tooling files used to pull everything up there). A Maven or Gradle build, a .NET solution, a Cargo workspace and a Swift package still make one unit. A build file in a test or fixture folder, a `package.json` that only marks a folder (`{"type": "module"}`), one beside a .NET project file (an ASP.NET project's asset `package.json`, which used to split that project off its solution) and one in `src/` under a package of the same stack don't start a unit. A unit that holds other units needs ten source files of its own to be reported, so a workspace root's scripts aren't a unit. The report names at most eight units it didn't analyse. On 21 real repos, the full-stack FastAPI template went from one "component UI" unit to a FastAPI backend and a React frontend, nopCommerce and the jasontaylordev Clean Architecture template keep their web project in the solution, and no hexagonal-rules verdict changed.
+- `standards-detect`: a `storage/` folder is skipped only when it is Laravel's (it holds `framework/` or `logs/`), so a Go or Node `storage` package counts as the repository layer. With a `src/` layout, the package under `src/` is the import root, so a Python app's own imports count as its layers.
+- `guard-bash`: `infra-apply` also asks before `pulumi destroy`, `pulumi stack rm`, `cdk destroy`, `cdktf destroy`, `terraform` or `tofu` `state rm`, `state push` and `workspace delete`, and `aws`, `gcloud` or `az` commands that delete, terminate or deregister (`aws s3 rm` and `rb` too). `sql-destructive` also asks before a `DELETE FROM` with no `WHERE` in the same statement. Each is a delete that can't be undone, so they ask now instead of warning first (CLAUDE.md rule 5). `aws s3`'s `--dryrun` passes like `--dry-run`.
+- `memory`: a name with no Latin letters or digits (রুহুল আজম, 王伟) gets its own now file, `now/me-<8 hex>.md`, the same on every machine. Before, every such name became `now/me.md`, so two teammates shared one file. If yours is `now/me.md`, run `now` and move your notes to the file it prints.
+- `floor-guard`: a change to `memory-bank/focus.md` is flagged for a human reviewer like the other rule files, because the session hook reads it into every teammate's session. A person's own now file is not flagged.
+
+### Changed
+
+- CLAUDE.md rule 8: before 1.0, a rename or removal is a minor release whose changelog entry says what to use or re-run instead, as 0.5.0 already did.
+
 ## [0.8.1] - 2026-12-13
 
 The README now welcomes people who have never used a plugin or a skill, and Gandalf is ready to be listed in Claude's plugin directory. Nothing an agent does has changed: no skill, agent, rule or hook was touched, so this is a patch release for the Claude manifest's new description and listing fields. No per-repo refresh: nothing `setup-project` writes has changed.
