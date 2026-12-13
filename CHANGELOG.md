@@ -6,9 +6,52 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+Gandalf covers more of the people who keep software running, not only the person typing the code. This release builds the remaining moves from the December 2026 vision audit: reviews that size their own risk, a lead's weekly view, postmortems and runbooks, forge guards that make review tiers hold, deeper QA plans, AI-feature threats, warn-first shell rules, and routing evals that check the right skill loads.
+
+### Added
+
+- `code-review` sizes the diff (past about 400 changed lines it proposes a split; past 1,000 it asks first) and gives it a risk tier: high for auth, payments, secrets, migrations, data deletes, infrastructure, CI, rule files and anything costly to reverse; low for docs and comments; standard otherwise. The tier picks the review mode and how many people should review, from `review-modes.md` next to the skill: CI alone, one reviewer, or two approvers including CODEOWNERS plus a break-it round and mutation testing on the changed files. This replaces 0.9.0's review tier, which said the same thing in fewer places. The report also drafts the PR description.
+- One severity scale, `skills/code-review/severity.md` (Blocking, Should fix, Nit), mapped to security's Critical to Low, QA's S1 to S4 and superpowers' Critical, Important and Minor. `code-review`, `security-review`, `design` review mode and `qa-fix` use it.
+- `design` has a review mode for someone else's design doc, RFC or ADR: the architect reviewer checks forces, options, scale, failure modes, security, run cost and rollback, gives a verdict and drafts the comments. It posts nothing unless asked. `design` itself is now for changes that are costly to reverse.
+- `scope` keeps one spec per feature: it looks for an existing spec first (`memory-bank/specs/` and `docs/superpowers/specs/`) and fills it in place. Specs and designs carry an SLO line; `deploy-check` asks for the alert that guards it.
+- `qa-fix` writes a blameless postmortem to `memory-bank/postmortems/` after an S1 or S2 or any rollback (`postmortem-template.md`). `deploy-check` keeps a runbook per service in `memory-bank/runbooks/` (`runbook-template.md`) and checks it covers the change.
+- `qa-test-plan`: entry and exit criteria, a risk rating per case, and exploratory charters.
+- `security-review` threat-models AI features with the OWASP Top 10 for LLM Applications and the OWASP agentic risks; its audit mode and the security reviewer check for untrusted text reaching a prompt, model output treated as trusted, tools an agent can call without a person's yes, and token and cost limits.
+- `setup-project` offers forge guards, each on its own yes (`forge-guards.md`, ADR 0007): a CODEOWNERS draft, GitHub ruleset settings for `main` for you to apply, and `ci-checks.yml`, a pull request workflow with a secret scan (gitleaks, checksum-verified), a dependency scan (OSV-Scanner) and the floor guard. Every action is pinned by commit and the workflow can only read the repo.
+- `memory-bank.js digest --since <date>`: what was decided, finished, started and blocked, what waits on a decision, the team focus and each person's now file. `update lead` starts from it.
+- `guard-bash` warns, for now, on four more things (CLAUDE.md rule 5): `deploy-run` (`pulumi up`, `cdk deploy`, `kubectl patch`, `scale`, `drain` or `rollout restart`, `helm install` or `rollback`, `gh workflow run`), `secret-in-command` (a key or token typed into a command), `env-write` (a shell command that writes a `.env` file) and `lint-config-write` (a shell command that writes a lint config such as `.eslintrc` or `ruff.toml`). They can become asks in a later minor release.
+- `GANDALF_PROTECTED_BRANCHES` (comma-separated, `*` allowed) adds branches to `push-main`'s list. It only adds: `main` and `master` stay protected.
+- Routing evals (ADR 0008): `evals/` holds a case per model-invoked skill for `claude plugin eval`, plus two that must load no Gandalf skill. A manual workflow, `.github/workflows/evals.yml`, runs them on the `ANTHROPIC_API_KEY` secret with the model pinned and a cost ceiling. An offline test checks every skill has a case.
+- GUIDE: a "For your role" table (lead, architect, principal or senior engineer, QA, DevOps or SRE, security), and notes on design review, postmortems, runbooks, the lead's view and the forge guards.
+
+### Changed
+
+- `workflow` points at the bank's README instead of repeating the layout, and says to grill or brainstorm a fuzzy ask, not both. `memory` moved the adopt, upgrade and migrate steps to `existing-banks.md` next to it.
+- The session hook cuts item titles at 100 characters, so one long title can't crowd out the rest.
+- ADR 0001's rejected list now covers behaviour evals only; routing evals moved to ADR 0008.
+
+### Removed
+
+- `scripts/sync-vault.sh`, which copied `SKILLS.md` into one personal Obsidian vault layout. Nothing in Gandalf called it. If you used it, copy `SKILLS.md` yourself.
+
 ### Fixed
 
-- ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
+- - ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
+
+### Per-repo refresh
+
+Run `setup-project` again to pick up:
+
+- the `Postmortems: memory-bank/postmortems/` link in the `AGENTS.md` block.
+- the forge guards offer, if you want CODEOWNERS, the ruleset settings or the CI checks.
+
+### Known limits
+
+- Cursor stays silent on the new shell warnings: Cursor turns a warning on a shell command into an ask, which would skip the warn-first phase. Claude Code and Codex show them.
+- The OSV scan in `ci-checks.yml` fails on every known vulnerability in the lockfiles, not only new ones, so an old repo may need an ignore file on day one. Pinned action commits and the gitleaks checksum go stale; update them on purpose.
+- The routing evals haven't run yet: they need an API key or a signed-in Claude Code, and each full run costs a few dollars. Run them once before tagging.
 
 ## [0.9.0] - 2026-12-13
 
