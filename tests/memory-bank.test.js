@@ -70,7 +70,7 @@ test('memory-bank: init --git commit lays out the bank for a team, once, and rec
   const r = run(dir, 'init', '--git', 'commit', '--today', '2026-12-02');
   assert.strictEqual(r.status, 0, r.out);
   for (const f of ['README.md', 'focus.md', 'now/tester.md']) assert.ok(exists(dir, `memory-bank/${f}`), f);
-  for (const d of ['todo', 'patches', 'specs', 'design', 'adr', 'plans', 'qa', 'runbooks', 'archive']) assert.ok(exists(dir, `memory-bank/${d}/.gitkeep`), d);
+  for (const d of ['todo', 'patches', 'specs', 'design', 'adr', 'plans', 'qa', 'runbooks', 'postmortems', 'archive']) assert.ok(exists(dir, `memory-bank/${d}/.gitkeep`), d);
   for (const old of ['now.md', 'decisions.md', 'todo.md', 'patches.md', 'done.md', 'tickets']) assert.ok(!exists(dir, `memory-bank/${old}`), `no ${old} any more`);
   assert.deepStrictEqual(ls(dir, 'memory-bank/decisions'), ['2026-12-02-memory-bank-is-committed-with-the-code.md']);
   assert.ok(!exists(dir, 'memory-bank/decisions/.gitkeep'), 'no .gitkeep where a file arrived');

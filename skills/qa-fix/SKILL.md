@@ -1,6 +1,6 @@
 ---
 name: qa-fix
-description: Fix a bug reported by QA or production end to end - triage severity, reproduce, find the root cause, write a failing test, fix, verify, and write the note back to QA with retest steps. Use when given a bug report, failing QA case or production defect.
+description: Fix a bug reported by QA or production end to end - triage severity, reproduce, find the root cause, write a failing test, fix, verify, write the note back to QA, and a blameless postmortem after an S1, S2 or rollback. Use when given a bug report, failing QA case or production defect.
 phase: qa
 ---
 
@@ -16,6 +16,8 @@ phase: qa
 6. **Fix** the cause, not the symptom. Keep the change minimal. Search for the same pattern elsewhere and list other instances.
 7. **Verify** with `superpowers:verification-before-completion`: the new test, the suite, and the original repro steps.
 8. **Write the QA note:** root cause in one paragraph, what changed, retest steps, regression areas to re-check, and the build or PR that contains the fix. Save it as `memory-bank/qa/YYYY-MM-DD-<slug>.md` and track the fix as a patch item that links it (`gandalf:memory`'s `new patch`). Other instances you found become their own patches.
+
+9. **Postmortem** after an S1 or S2 in production, or any rollback: a blameless write-up in `memory-bank/postmortems/YYYY-MM-DD-<slug>.md` from `postmortem-template.md` next to this file, linked from the patch item. Every action item names the check that would have caught it (a test, an alert, a gate, a guard rule) and becomes a patch with an owner. Draft it and let the team review it; it describes what the system allowed, never who slipped.
 
 ## Rules
 

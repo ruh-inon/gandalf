@@ -352,7 +352,8 @@ memory-bank/
   patches/        one file per hotfix, bug or follow-up
   standards.md    your coding standards; reviews check against this
   specs/ design/ adr/ plans/ qa/   docs for open work
-  runbooks/       deploy, rollback, operations
+  runbooks/       one per service: deploy, rollback, health
+  postmortems/    one per incident, blameless; never archived
   archive/        finished items by month, with their docs
 ```
 

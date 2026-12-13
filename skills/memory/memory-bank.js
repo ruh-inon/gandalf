@@ -54,7 +54,9 @@ const TABLE_FILES = ['decisions.md', 'todo.md', 'patches.md', 'done.md'];
 const TABLE_HEADER = /^\|?\s*ID\s*\|\s*Item\s*\|\s*Why\s*\|\s*Status\s*\|\s*Opened\s*\|\s*Closed\s*\|\s*Link\s*\|?\s*$/m;
 
 // Top-level names in Gandalf's layout, today's and the old one's. Anything else in a bank is someone else's.
-const LAYOUT_NOW = new Set(['README.md', 'focus.md', 'now', 'standards.md', 'index.md', 'local', 'runbooks', 'archive', ...ITEM_DIRS, ...DOC_FOLDERS]);
+// Folders that stay current and never move to archive/: runbooks, and postmortems (what an incident taught).
+const KEPT_FOLDERS = ['runbooks', 'postmortems'];
+const LAYOUT_NOW = new Set(['README.md', 'focus.md', 'now', 'standards.md', 'index.md', 'local', 'archive', ...KEPT_FOLDERS, ...ITEM_DIRS, ...DOC_FOLDERS]);
 const LAYOUT_OLD = new Set(['now.md', 'tickets', ...TABLE_FILES]);
 const LAYOUT = new Set([...LAYOUT_NOW, ...LAYOUT_OLD]);
 const NOISE = new Set(['.gitkeep', '.DS_Store', 'Thumbs.db']);
@@ -522,7 +524,7 @@ function init(root, mode, today, { why = "The user's choice at setup", adopting 
     created.push(newItem(bank, 'decision', title, { why, today }));
   }
   // Empty folders get a .gitkeep so git keeps them; folders that hold anything don't need one.
-  for (const d of [...ITEM_DIRS, ...DOC_FOLDERS, 'runbooks', 'archive']) {
+  for (const d of [...ITEM_DIRS, ...DOC_FOLDERS, ...KEPT_FOLDERS, 'archive']) {
     const dir = path.join(bank, d);
     if (!isDir(dir) || !fs.readdirSync(dir).length) writeIfMissing(path.join(dir, '.gitkeep'), '', created);
   }
