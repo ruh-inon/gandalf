@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#new-here-welcome">New here?</a> ·
+  <a href="#why-gandalf">Why Gandalf</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#install">Install</a> ·
   <a href="#just-ask">Your first task</a> ·
@@ -24,44 +24,36 @@
   <a href="GUIDE.md">User guide</a>
 </p>
 
-## New here? Welcome
+## Why Gandalf
 
-You don't need to know what a plugin, a skill or a hook is. If you can type a request to an AI coding assistant, you can use Gandalf.
+AI coding assistants are fast. They also guess what you meant. They skip tests. They say "done" too early. They forget everything by tomorrow. Now and then one runs a command you didn't want.
 
-AI coding assistants are fast. Out of the box they also work like a brilliant new hire on day one: they guess what you meant, skip the tests, say "done" too early and forget everything by tomorrow. Now and then one runs a command you really didn't want.
-
-Gandalf is a free add-on that gives your assistant the habits of a careful senior teammate. You install it once. After that you keep typing what you want in plain words, and Gandalf makes sure the work gets asked about, planned, tested, reviewed and written down.
-
-> [!TIP]
-> **Four words you'll meet on this page**
->
-> - **Plugin:** an add-on for your AI coding tool. Gandalf is one.
-> - **Skill:** a short playbook your assistant follows for one kind of job, like reviewing code. Gandalf brings one for every step, from a first idea to a safe release.
-> - **Guard:** a safety check that runs before your assistant's commands and file edits.
-> - **Memory bank:** a folder of notes inside your project, so tomorrow's session starts where today's stopped.
+Gandalf gives your assistant the habits of a careful senior engineer. You install it once. Then you keep asking in plain words. Gandalf makes sure the work is asked about, planned, tested, reviewed and written down.
 
 ## What you get
 
 | | In plain words | The&nbsp;skill&nbsp;that&nbsp;does&nbsp;it |
 |---|---|---|
-| 🙋 **It asks before it guesses** | Not sure what you want, or facing a decision that's yours? It stops and asks a few short questions, each with options and its recommended pick. Then it waits for your answer. | `grill` |
+| 🙋 **It asks before it guesses** | Unsure what you want, or the decision is yours? It asks a few short questions, each with options and its own pick. Then it waits for your answer. | `grill` |
 | 🧭 **A clear path for every task** | Shape, plan, build, review, ship. A typo fix takes the short road. A risky feature gets every step. | `workflow` |
 | 🛡️ **Guards against accidents** | Dangerous commands are blocked, like overwriting shared history or saving a password in code. Risky ones wait for your yes. | built in |
-| 🧠 **A memory that outlives the chat** | Decisions, to-dos and fixes are saved as small files in your project. Already have notes from another tool? Gandalf offers to adopt them, and changes nothing until you pick. | `memory` |
+| 🧠 **A memory that outlives the chat** | Decisions, to-dos and fixes are saved as small files in your project. Have notes from another tool? Gandalf offers to adopt them. Nothing changes until you pick. | `memory` |
 | 📐 **Your standards, not generic ones** | It reads how your project is really built, writes the rules down for you to confirm, and holds new code to them. Any language. | `standards-detect` |
 | 🔍 **A real review before you merge** | Reviewers check your standards, missing pieces, security and tests side by side. Java and Spring Boot code gets its own specialist. | `code-review` |
 | 💸 **A way to cut AI costs** | The strong model makes the decisions, a cheaper one does the typing, and nothing counts until the result is checked. | `delegate` |
 | 🔁 **Lessons that stick** | Same mistake twice? One skill turns it into a check, a test or a rule, so it doesn't come back. | `retro` |
 
-**You stay in charge.** Gandalf leaves merging, approving and deploying to you, and asks before anything risky.
+Each name on the right is a skill: a short playbook your assistant follows for one kind of job. Gandalf picks the right one for you. You can also call one by name.
+
+**You stay in charge.** Gandalf leaves merging, approving and deploying to you. It asks before anything risky.
 
 ## Start in three steps
 
 ![Step 1, once per computer: install, with as little as one command. Step 2, once per project: set up, and it asks before it creates anything. Step 3, every day: just ask in plain words, and Gandalf picks the steps.](.github/assets/quickstart.svg)
 
-Before you start, you need three things:
+You need three things:
 
-- **An AI coding tool**, installed and signed in: [Claude Code](https://code.claude.com/docs/en/quickstart), [Cursor](https://grok.com/product/build) (now called Grok Build) or [Codex](https://learn.chatgpt.com/docs/codex/cli). Don't have one yet? Claude Code is the quickest way in, because Gandalf installs there with one command.
+- **An AI coding tool**, installed and signed in: [Claude Code](https://code.claude.com/docs/en/quickstart), [Cursor](https://grok.com/product/build) (now called Grok Build) or [Codex](https://learn.chatgpt.com/docs/codex/cli). Claude Code is the easiest, because Gandalf installs there with one command.
 - **Git**, and a project that uses it.
 - **[Node.js](https://nodejs.org) 18 or newer.** Gandalf's guards run on it. Check with `node --version`.
 
@@ -79,7 +71,15 @@ That's the whole install. It fetches Gandalf with everything it needs. The same 
 
 Already inside a Claude Code session? Type `/plugin install gandalf --marketplace ruh-inon/gandalf@stable` instead.
 
-**Check it worked.** Start Claude Code and type `/gandalf`. A list of commands like `/gandalf:workflow` means you're set. If nothing shows up, see [Questions](#questions).
+**Check it worked.** Start Claude Code and type `/gandalf`. You should see commands like `/gandalf:workflow`. Nothing there? See [Questions](#questions).
+
+**Or let your assistant install it.** Paste this into Claude Code, Cursor or Codex:
+
+```text
+Install the Gandalf plugin for the AI tool you are running in. Follow only the Install section of https://raw.githubusercontent.com/ruh-inon/gandalf/stable/README.md. Show me each command before you run it and wait for my yes. Tell me which steps I have to do myself.
+```
+
+It follows the same steps as this page, from the released version. You see every command before it runs. Steps that need your own click stay with you, like trusting the guards in Codex.
 
 Cursor and Codex take a few more steps, because they can't fetch the plugin Gandalf builds on by themselves yet. Open yours:
 
