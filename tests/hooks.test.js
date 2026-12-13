@@ -708,6 +708,11 @@ test('session-start reads the team focus, your own now file and what is open, ea
     assert.doesNotMatch(text, /Login|- Export/, 'finished and merely open items are counted, not listed');
   }
   assert.match(sessionCtx(dir, 'claude', { GANDALF_USER: 'carol' }), /No now file for you yet \(memory-bank\/now\/carol\.md\)/);
+  put(dir, { 'memory-bank/todo/2026-12-02-importer.md': ITEM(`Importer ${'and more '.repeat(40)}`, 'doing', 'alice') });
+  const titled = sessionCtx(dir);
+  assert.match(titled, /- Importer (and more ){10}a\.\.\. \[cut\] \(doing, alice\)/, 'a long title is cut, since titles reach the agent');
+  assert.doesNotMatch(titled, /(and more ){11}/);
+  put(dir, { 'memory-bank/todo/2026-12-02-importer.md': ITEM('Importer', 'doing', 'alice') });
   put(dir, { 'memory-bank/now/alice.md': `# Now\n${'x'.repeat(10000)}` });
   const long = sessionCtx(dir);
   assert.match(long, /\[cut: this file is longer than one screen; trim it\]/);

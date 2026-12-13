@@ -7,6 +7,7 @@ const { readInput, harness, projectDir, sessionContext, safe, disabled } = requi
 const FOCUS_LIMIT = 2000;
 const NOW_LIMIT = 4000;
 const IN_FLIGHT = 10;
+const TITLE_LIMIT = 100;
 
 // A regular file's text, read with a cap. '' for anything else.
 function capped(file, limit) {
@@ -40,7 +41,8 @@ function openItems(mb, bank) {
     .filter(([k]) => k).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`);
   if (!totals.length) return '';
   const busy = items.filter((it) => ['doing', 'blocked'].includes(it.meta.status)).slice(0, IN_FLIGHT);
-  const lines = busy.map((it) => `- ${it.meta.title} (${it.meta.status}${it.meta.owner ? `, ${it.meta.owner}` : ''}): memory-bank/${path.relative(bank, it.file).split(path.sep).join('/')}`);
+  const title = (t) => (t.length > TITLE_LIMIT ? `${t.slice(0, TITLE_LIMIT)}... [cut]` : t);
+  const lines = busy.map((it) => `- ${title(it.meta.title)} (${it.meta.status}${it.meta.owner ? `, ${it.meta.owner}` : ''}): memory-bank/${path.relative(bank, it.file).split(path.sep).join('/')}`);
   return `\n\nOpen in memory-bank/: ${totals.join(', ')}. The memory skill's index command lists them all.${lines.length ? `\nIn flight:\n${lines.join('\n')}` : ''}`;
 }
 

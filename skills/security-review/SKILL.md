@@ -28,7 +28,7 @@ Pick the mode from the request: **threat-model** for a design or a new flow, **a
    - Dependencies and supply chain: new or unpinned dependencies, risky install scripts, CI permissions.
    - Abuse: rate limits, resource exhaustion, unbounded queries.
 4. **Verify every finding** before reporting and rank its evidence: file:line < walked the path < ran it < reproduced it. Each must read "this input -> this wrong outcome" with file:line at least. Drop anything weaker.
-5. **Report** by severity (Critical, High, Medium, Low), each with a concrete fix. Say what you did not cover.
+5. **Report** by severity (Critical, High, Medium, Low), each with a concrete fix, and the level each maps to in `../code-review/severity.md` (Critical and High block a merge). Say what you did not cover.
 
 ## Rules
 

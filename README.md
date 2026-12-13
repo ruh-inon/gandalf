@@ -555,7 +555,7 @@ agents/           architect, security-, standards-, spec-, test-, java-spring-he
 hooks/            rules.md, one hook file per tool, scripts/ (shared engine)
 rules/            gandalf.mdc: Cursor's always-on rule, generated from hooks/rules.md
 docs/adr/         decisions about Gandalf itself
-scripts/          build-skills-index.js (SKILLS.md, rules/gandalf.mdc), sync-vault.sh (copy index into Obsidian)
+scripts/          build-skills-index.js (SKILLS.md, rules/gandalf.mdc)
 tests/            structure, hook, floor-guard and memory-bank tests (node --test)
 ```
 
