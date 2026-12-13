@@ -271,6 +271,8 @@ function newItem(bank, kind, title, { status, owner = '', why = '', links = [], 
 // ---------- who is working (for their now file) ----------
 
 // A file-name-safe handle: --user, then GANDALF_USER, then git's user.name, then the OS login. Never the email.
+// A name with no Latin letters or digits (রুহুল আজম, 王伟) gets a short tag made from it, the same on every machine,
+// so two such teammates never share one now file.
 function me(root, override) {
   let name = override || process.env.GANDALF_USER || '';
   if (!name) {
@@ -283,7 +285,10 @@ function me(root, override) {
       name = os.userInfo().username;
     } catch { /* no OS user */ }
   }
-  return slug(name, 40) === 'item' ? 'me' : slug(name, 40);
+  name = String(name || '').trim();
+  if (!name) return 'me';
+  const handle = slug(name, 40);
+  return handle === 'item' ? `me-${crypto.createHash('sha256').update(name.normalize('NFC')).digest('hex').slice(0, 8)}` : handle;
 }
 
 const nowText = (who) => `# Now: ${who}\n\nYour own notes, at most ${NOW_LINES} lines. Only you edit this file; it's read at the start of your sessions.\n\n## In flight\n\n## Blocked\n\n## Next\n`;
