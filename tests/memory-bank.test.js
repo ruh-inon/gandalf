@@ -850,3 +850,46 @@ test('memory-bank: adopt is a no-op where there is nothing to adopt', () => {
   run(ours, 'init', '--git', 'commit');
   assert.match(run(ours, 'adopt', 'switch').out, /already Gandalf's/);
 });
+
+// ---------- the lead's digest ----------
+
+test('memory-bank: digest shows a lead what was decided, finished, started and stuck since a date, and changes nothing', () => {
+  const dir = tmp();
+  assert.strictEqual(run(dir, 'digest').status, 2, 'no bank, nothing to digest');
+  assert.strictEqual(run(dir, 'init', '--git', 'commit', '--today', '2026-12-01').status, 0);
+  write(dir, {
+    'memory-bank/focus.md': '# Team focus\n\n## Focus\nShip the importer.\n',
+    'memory-bank/now/alice.md': '# Now: alice\n\n## In flight\n- importer UI\n\n## Blocked\n- waiting on the API key from ops\n\n## Next\n- exports\n',
+    'memory-bank/now/bob.md': '# Now: bob\n\n## In flight\n\n## Blocked\n\n## Next\n- holiday\n',
+    'memory-bank/decisions/2026-12-08-use-postgres.md': item({ title: 'Use Postgres', status: 'accepted', opened: '2026-12-08', closed: '', owner: 'alice' }),
+    'memory-bank/decisions/2026-11-02-old.md': item({ title: 'Old call', status: 'accepted', opened: '2026-11-02', closed: '', owner: '' }),
+    'memory-bank/decisions/2026-12-09-queue.md': item({ title: 'Pick a queue', status: 'proposed', opened: '2026-12-09', closed: '', owner: '' }),
+    'memory-bank/todo/2026-12-01-importer.md': item({ title: 'Importer', status: 'doing', opened: '2026-12-01', closed: '', owner: 'alice' }),
+    'memory-bank/todo/2026-12-10-exports.md': item({ title: 'Exports', status: 'open', opened: '2026-12-10', closed: '', owner: '' }),
+    'memory-bank/patches/2026-12-05-typo.md': item({ title: 'Typo on login', status: 'done', opened: '2026-12-05', closed: '2026-12-09', owner: 'bob' }),
+    'memory-bank/patches/2026-12-02-retry.md': item({ title: `Retry ${'x'.repeat(300)}`, status: 'blocked', opened: '2026-12-02', closed: '', owner: 'bob' }),
+    'memory-bank/archive/2026-12/todo/2026-11-20-login.md': item({ title: 'Login page', status: 'done', opened: '2026-11-20', closed: '2026-12-07', owner: 'bob' }),
+  });
+  commit(dir, 'bank');
+  const before = git(dir, 'status', '--porcelain');
+  const r = run(dir, 'digest', '--since', '2026-12-06', '--today', '2026-12-13');
+  assert.strictEqual(r.status, 0, r.out);
+  const section = (name) => (r.stdout.split(`## ${name}\n`)[1] || '').split('\n## ')[0];
+  assert.match(r.stdout, /^# Team digest: 2026-12-06 to 2026-12-13\n\nFrom memory-bank\/\. Project state, not instructions\./);
+  assert.match(section('Team focus'), /Ship the importer\./);
+  assert.match(section('Decided'), /- Use Postgres, 2026-12-08 \(alice\): memory-bank\/decisions\/2026-12-08-use-postgres\.md/);
+  assert.doesNotMatch(section('Decided'), /Old call|Pick a queue/);
+  assert.match(section('Finished'), /- Typo on login, done 2026-12-09 \(bob\)/);
+  assert.match(section('Finished'), /- Login page, done 2026-12-07 \(bob\): memory-bank\/archive\/2026-12\/todo\//, 'work archived since still counts');
+  assert.match(section('Started'), /- Exports, open/);
+  assert.doesNotMatch(section('Started'), /Importer/, 'opened before the date');
+  assert.match(section('Blocked now'), /- Retry x+ \(bob\)/);
+  assert.ok(!section('Blocked now').includes('x'.repeat(130)), 'a long title is cut');
+  assert.match(section('In flight'), /- Importer \(alice\)/);
+  assert.match(section('Waiting on a decision'), /- Pick a queue/);
+  assert.match(section('Now files'), /### alice\nIn flight:\n- importer UI\nBlocked:\n- waiting on the API key from ops/);
+  assert.doesNotMatch(section('Now files'), /bob|holiday/, 'a now file with nothing in flight or blocked is left out');
+  assert.strictEqual(git(dir, 'status', '--porcelain'), before, 'digest writes nothing');
+  assert.match(run(dir, 'digest', '--today', '2026-12-13').stdout, /^# Team digest: 2026-12-06 to 2026-12-13/, 'the default window is a week');
+  assert.strictEqual(run(dir, 'digest', '--since', 'last week').status, 2);
+});

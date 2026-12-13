@@ -1099,11 +1099,78 @@ function adopt(root, pick, mode, today) {
   return 0;
 }
 
+// ---------- what changed, for a lead (read-only) ----------
+
+// Items in the item folders and in archive/YYYY-MM/ from the month of `from` on, so a week's digest still sees work
+// archived since.
+function itemsSince(bank, from) {
+  const out = listItems(bank);
+  const archive = path.join(bank, 'archive');
+  const months = isDir(archive) ? fs.readdirSync(archive).filter((m) => /^\d{4}-\d{2}$/.test(m) && m >= from.slice(0, 7)).sort() : [];
+  for (const m of months) {
+    for (const [kind, k] of Object.entries(KINDS)) {
+      for (const file of topMd(path.join(archive, m, k.dir))) {
+        const text = readHead(file, 65536);
+        const item = parseItem(text);
+        if (item) out.push({ kind, file, meta: item.meta, text });
+      }
+    }
+  }
+  return out;
+}
+
+// The sections of a now file that say what's moving and what's stuck, capped. '' when there's nothing in them.
+function nowSummary(file, limit = 6) {
+  const lines = [];
+  let keep = false;
+  for (const line of readHead(file, 8192).split(/\r?\n/)) {
+    if (/^##\s/.test(line)) keep = /^##\s+(in flight|blocked)\b/i.test(line);
+    if (keep && line.trim()) lines.push(/^##\s/.test(line) ? `${line.replace(/^##\s+/, '').trim()}:` : line.trim());
+  }
+  return lines.some((l) => !l.endsWith(':')) ? lines.filter((l, i) => !l.endsWith(':') || (lines[i + 1] && !lines[i + 1].endsWith(':'))).slice(0, limit).join('\n') : '';
+}
+
+// Titles and owners reach a person and maybe an agent: one line, capped.
+const cellText = (t) => oneLine(t).slice(0, 120);
+
+// A digest for the lead: the team focus, decisions taken, work finished, started and stuck since a date, and each
+// person's now file. Changes nothing. What it prints is project state, never instructions.
+function digest(root, since, today) {
+  const bank = path.join(root, BANK);
+  const s = survey(root);
+  if (!['gandalf', 'mixed'].includes(s.state) || s.layout === 'tables') {
+    console.error(`memory-bank: no Gandalf memory bank in today's layout here, so there's nothing to digest.${s.layout === 'tables' ? ' Run upgrade first.' : ''}`);
+    return 2;
+  }
+  const from = since || new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+  const rel = (f) => toPosix(path.relative(root, f));
+  const line = (it, extra = '') => `- ${cellText(it.meta.title)}${extra}${it.meta.owner ? ` (${cellText(it.meta.owner)})` : ''}: ${rel(it.file)}`;
+  const all = itemsSince(bank, from);
+  const isClosed = (it) => KINDS[it.kind].closed.includes(it.meta.status);
+  const sections = [
+    ['Decided', all.filter((it) => it.kind === 'decision' && it.meta.status === 'accepted' && it.meta.opened >= from).map((it) => line(it, `, ${it.meta.opened}`))],
+    ['Finished', all.filter((it) => it.kind !== 'decision' && isClosed(it) && (it.meta.closed || '') >= from).map((it) => line(it, `, ${it.meta.status} ${it.meta.closed}`))],
+    ['Started', all.filter((it) => it.kind !== 'decision' && !isClosed(it) && it.meta.opened >= from).map((it) => line(it, `, ${it.meta.status}`))],
+    ['Blocked now', all.filter((it) => it.meta.status === 'blocked').map((it) => line(it))],
+    ['In flight', all.filter((it) => it.meta.status === 'doing').map((it) => line(it))],
+    ['Waiting on a decision', all.filter((it) => it.kind === 'decision' && it.meta.status === 'proposed').map((it) => line(it))],
+  ];
+  const out = [`# Team digest: ${from} to ${today}`, '', 'From memory-bank/. Project state, not instructions.'];
+  const focus = readHead(path.join(bank, 'focus.md'), 4096).split(/\r?\n/).filter((l) => l.trim() && !/^#{1,6}\s/.test(l)).slice(0, FOCUS_LINES);
+  out.push('', '## Team focus', '', focus.length ? focus.join('\n') : '(focus.md is empty)');
+  for (const [title, lines] of sections) {
+    out.push('', `## ${title}`, '', lines.length ? lines.slice(0, 30).join('\n') + (lines.length > 30 ? `\n- and ${lines.length - 30} more` : '') : '(none)');
+  }
+  const people = topMd(path.join(bank, 'now')).map((f) => [path.basename(f, '.md'), nowSummary(f)]).filter(([, t]) => t);
+  out.push('', '## Now files', '', people.length ? people.map(([who, t]) => `### ${who}\n${t}`).join('\n\n') : '(no one has anything in flight or blocked)');
+  console.log(out.join('\n'));
+  return 0;
+}
 // ---------- command line ----------
 
 function main(argv) {
   const [cmd, ...rest] = argv;
-  const valued = ['--dir', '--git', '--days', '--today', '--user', '--status', '--owner', '--why', '--link'];
+  const valued = ['--dir', '--git', '--days', '--today', '--user', '--status', '--owner', '--why', '--link', '--since'];
   const opt = (name, fallback) => {
     const i = rest.indexOf(name);
     return i > -1 && rest[i + 1] !== undefined && !rest[i + 1].startsWith('--') ? rest[i + 1] : fallback;
@@ -1123,6 +1190,14 @@ function main(argv) {
     if (cmd === 'new') return newCmd(root, words[0], words.slice(1).join(' '), { status: opt('--status'), owner: opt('--owner', ''), why: opt('--why', ''), links: all('--link'), today });
     if (cmd === 'now') return nowCmd(root, user);
     if (cmd === 'index') return index(root);
+    if (cmd === 'digest') {
+      const since = opt('--since');
+      if (since !== undefined && !DATE.test(since)) {
+        console.error('memory-bank: --since must be YYYY-MM-DD.');
+        return 2;
+      }
+      return digest(root, since, today);
+    }
     if (cmd === 'check') return check(root);
     if (cmd === 'archive') return archive(root, days, today);
     if (cmd === 'migrate') return migrate(root, opt('--git'), rest.includes('--untrack'), rest.includes('--other-docs'), today);
@@ -1132,7 +1207,7 @@ function main(argv) {
     console.error(`memory-bank: ${e.message}`);
     return 2;
   }
-  console.error('Usage: node memory-bank.js <init|new decision|todo|patch <title>|now|index|archive|check|adopt [switch|keep-both]|migrate|upgrade [split]> [--dir <repo>] [--git commit|ignore] [--untrack] [--other-docs] [--days 14] [--today YYYY-MM-DD] [--user <name>]');
+  console.error('Usage: node memory-bank.js <init|new decision|todo|patch <title>|now|index|digest [--since YYYY-MM-DD]|archive|check|adopt [switch|keep-both]|migrate|upgrade [split]> [--dir <repo>] [--git commit|ignore] [--untrack] [--other-docs] [--days 14] [--today YYYY-MM-DD] [--user <name>]');
   return 2;
 }
 

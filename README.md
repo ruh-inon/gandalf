@@ -161,6 +161,7 @@ It asks before it creates anything, then it:
 2. **Writes down your standards.** It reads your real code, drafts `memory-bank/standards.md` and marks anything it guessed, so you can correct it.
 3. **Introduces itself to your tools.** It adds a short Gandalf section to `AGENTS.md`, the file AI coding tools read for project instructions, with your real build, test and lint commands.
 4. **Offers three team settings** for Claude Code, in `.claude/settings.json`: teammates are offered Gandalf when they open the project, a deny list keeps secret files and force-pushes off limits even if a guard fails, and a sandbox to pilot, which keeps tests and installs inside the project. It adds only the ones you say yes to.
+5. **Offers forge guards** for GitHub: a CODEOWNERS draft, ruleset settings for `main`, and a pull request check that scans for secrets and vulnerable dependencies and runs the floor guard. Again, only the ones you say yes to.
 
 It shows you the changes and waits. Nothing is committed until you say so. Then commit it like any other change, so the whole team shares one setup.
 
@@ -257,20 +258,20 @@ You don't need to memorise these. Describe your task and the right skill loads b
 | Set up a project | `gandalf:setup-project` | The one-time setup from step 2. You start it. |
 | Clear up a fuzzy ask or an open decision | `gandalf:grill` | How Gandalf asks by default: options, a recommended pick, then it waits for your answer |
 | Agree what "done" means | `gandalf:scope` | A one-page spec: the problem, what counts as done, what's out of scope |
-| Make a big design decision | `gandalf:design`, then `gandalf:adr` | Compares two or three options and recommends one, then records the decision |
+| Make a big design decision | `gandalf:design`, then `gandalf:adr` | Compares two or three options and recommends one, then records the decision. Also reviews someone else's design. |
 | Think through what could go wrong | `gandalf:security-review` | Threat-models a design, or audits code for security problems |
 | Plan the work | Say "plan it" | A step-by-step plan the assistant follows. Handing the work to people? `gandalf:tickets` writes tickets instead. |
 | Build it | Say "build it" | Task by task, test first |
 | Cut AI costs | `gandalf:delegate` | The strong model decides, a cheaper one types, you check the diff |
-| Fix a bug | Describe the bug | It finds the root cause before it changes code. For a bug from QA or production, `gandalf:qa-fix` also writes the failing test and the retest note. |
+| Fix a bug | Describe the bug | It finds the root cause before it changes code. For a bug from QA or production, `gandalf:qa-fix` also writes the failing test and the retest note, and a postmortem after an incident. |
 | Review a change | `gandalf:code-review` | A light pass for small changes. Otherwise standards, spec gaps, security and tests in parallel. |
 | Check nothing was missed | `gandalf:gap-check` | Traces every requirement in the spec to code and tests |
 | Write down your standards | `gandalf:standards-detect` | Finds your code's real architecture and existing rules, drafts `memory-bank/standards.md`, saves on your yes |
 | Health-check a whole module | `gandalf:standards-check` | Audits it against your standards and lists what drifted |
 | Review Java or Spring Boot code | `gandalf:java-spring-hexagonal-review` | A backend lead's pass. `gandalf:code-review` adds it by itself on Java changes. |
 | Hand a feature to QA | `gandalf:qa-test-plan` | Turns the spec into test cases |
-| Release | `gandalf:deploy-check` | A go or no-go with evidence, then you finish the branch and open the PR |
-| Tell people what changed | `gandalf:update <exec\|pm\|po\|qa\|devops\|ux\|eng>` | A status update written for one reader |
+| Release | `gandalf:deploy-check` | A go or no-go with evidence, keeps the service's runbook current, then you finish the branch and open the PR |
+| Tell people what changed | `gandalf:update <exec\|lead\|pm\|po\|qa\|devops\|ux\|eng>` | A status update written for one reader. For a lead, a weekly view from the memory bank. |
 | Stop a repeated mistake | `gandalf:retro` | Turns it into a check, a test or a rule. You start it. |
 | Keep the project's memory current | `gandalf:memory` | Updates the memory bank at checkpoints, or when you say "update memory" |
 

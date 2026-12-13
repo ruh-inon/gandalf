@@ -37,6 +37,7 @@ It will:
 - draft `memory-bank/standards.md` from your real code with `standards-detect`. It works out the architecture you already use (MVC, layered, hexagonal, MVVM, feature modules...) and the rules you already have, and writes those down, not someone else's ideal. Anything it guessed is marked `(inferred - confirm)` and any new rule it proposes `(suggested - confirm)`, so check those. It saves nothing until you say yes.
 - add a short Gandalf block to `AGENTS.md` with your real build, test and lint commands, and tell you which of them CI doesn't run
 - offer three Claude Code settings for `.claude/settings.json`, each on its own yes: auto-install, so teammates get Gandalf when they open the repo; the deny list (see [What the guards do](#4-what-the-guards-do)); and the sandbox, as a pilot
+- offer the forge guards, each on its own yes: a CODEOWNERS draft, the GitHub ruleset settings for `main` (you apply those yourself), and a CI workflow that scans for secrets and vulnerable dependencies and runs the floor guard on every pull request. Every action in it is pinned to a commit.
 
 It shows you the changes and waits. Nothing is committed until you say so. Then commit it like any other change, so the whole team shares the same setup.
 
@@ -105,13 +106,28 @@ Whatever the size, the work gets its own small file in the memory bank. Features
 - `standards-detect`: "what are our standards?" Reads the code, names its architecture with the evidence, lists the rules already in place (docs, lint, architecture tests), and drafts `memory-bank/standards.md` to match, with the few gaps worth a rule. Rerun it when the codebase has moved on. Works for any language: .NET, Kotlin, PHP, Go, Java, Python, TypeScript.
 - `standards-check`: health check of a whole module against `memory-bank/standards.md`, its architecture style and the baseline.
 - `memory`: "update memory". Brings your now file and the bank's items up to date and archives finished work. Gandalf also runs it at checkpoints.
-- `security-review`: threat-model a design, or audit code.
+- `security-review`: threat-model a design, or audit code. For an AI feature it adds the OWASP risks for LLM apps and agents.
+- `design` on someone else's design doc, RFC or ADR: review mode. An architect reviewer checks it for real options, scale, failure modes, security, run cost and rollback, gives a verdict and drafts the comments. It posts nothing unless you ask.
+- `qa-fix` after a production incident: writes a blameless postmortem to `memory-bank/postmortems/` once the fix is in.
+- `deploy-check` keeps a runbook per service in `memory-bank/runbooks/`: deploy, rollback, health checks and the alerts that page someone.
+- `update lead`: a lead's weekly view from the memory bank: what was decided, finished, started and blocked, and what waits on you.
 - `java-spring-hexagonal-review`: "review this Spring PR". Gandalf's Java stack pack. The core works for any language; a stack pack adds what good looks like in one stack, and your repo's `memory-bank/standards.md` still wins. This one is a backend lead's pass over Java and Spring Boot code: boundaries (hexagonal rules only if your code is hexagonal; an MVC or layered app is checked as MVC or layered), data integrity, JPA queries, transactions, threading and virtual threads, migrations and API compatibility. It reads your standards first, checks one file further before it flags anything, and tags each finding Certain, Likely or Possible. `code-review` adds the same reviewer by itself when a diff touches Java.
 - `code-review` on a teammate's PR: coaching mode, with teachable notes. It drafts comments and never posts them unless you ask.
 - `delegate`: "do the typing on a cheaper model". The strong model makes the calls and writes a tight brief, a cheaper model does the edits, and nothing counts until the checks pass and the diff is read. In Claude Code, `/model opusplan` does the same split for a whole session: it plans on Opus and builds on Sonnet. In Cursor and Codex, run the saved plan in a new session set to a cheaper model.
 - `retro`: the agent keeps making the same mistake? Run this. It turns the mistake into a check, a test or a rule.
 
 The full list is in [SKILLS.md](SKILLS.md).
+
+### For your role
+
+| You are | Start with |
+|---|---|
+| Team lead | `update lead` each week, `code-review` in coaching mode on PRs, `retro` when a mistake repeats, the team's `memory-bank/focus.md` |
+| Architect | `design` (and its review mode for others' designs), `adr`, `standards-detect`, `standards-check` |
+| Principal or senior engineer | `grill` and `scope` before work, `code-review` with its risk tier, `delegate` for the typing |
+| QA | `qa-test-plan` (risk per case, entry and exit, exploratory charters), `gap-check`, `qa-fix` |
+| DevOps or SRE | `deploy-check` (go or no-go, runbooks, SLO alerts), postmortems from `qa-fix`, the forge guards from `setup-project` |
+| Security | `security-review` (threat model or audit), the guards below, the secret and dependency scans from `setup-project` |
 
 ## 4. What the guards do
 
@@ -269,7 +285,7 @@ Some of the best controls live in your own settings or your GitHub org, not in a
   }
   ```
 
-- **Review tiers.** `code-review` ends with a review tier: docs only needs CI, ordinary code one person, auth, payments, migrations, infra, CI or rule files two. It's advice. Enforce it with CODEOWNERS and a ruleset that requires those reviews; an agent never approves or merges.
+- **Review tiers.** `code-review` ends with a review tier: docs only needs CI, ordinary code one person, auth, payments, migrations, infra, CI or rule files two. It's advice. Enforce it with CODEOWNERS and a ruleset that requires those reviews (`setup-project` drafts both); an agent never approves or merges.
 - **CI is the control every change passes.** Make the default branch require the checks that run your `AGENTS.md` gates. `deploy-check` flags a gate CI skips.
 - **Auto-fix and PR Steward.** With the Claude GitHub App on a repo, Claude can watch a PR and fix CI failures and review comments (`/autofix-pr` from the terminal). PR Steward (Team and Enterprise, beta) works on PRs too and never approves or merges. Both are GitHub and org settings, and neither replaces a human review.
 - **Cloud sessions.** Each runs in a fresh VM from a saved environment: a setup script installs dependencies, network access is Limited by default (package registries, GitHub and cloud SDKs), and environment variables hold what the session needs. Keep production credentials out of it.
