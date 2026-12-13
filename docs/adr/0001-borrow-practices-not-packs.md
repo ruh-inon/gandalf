@@ -1,6 +1,6 @@
 # 0001. Borrow practices, not skill packs
 
-- Status: Accepted
+- Status: Accepted. The size figures under Consequences no longer hold: the skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, and 18 descriptions load in every session. Tests hold each skill and description to the limits in [CLAUDE.md](../../CLAUDE.md) rule 1; nothing limits the total. The rest stands.
 - Date: 2026-11-29
 - Links: [CHANGELOG 0.2.0](../../CHANGELOG.md#020---2026-11-29)
 

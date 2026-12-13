@@ -6,6 +6,10 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+### Fixed
+
+- ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
+
 ## [0.9.0] - 2026-12-13
 
 "Say done only after the real gates ran" is now checked by the harness in Claude Code, not only asked for. This finishes the list from the Dec 9 review of the "Rethinking Claude Code Best Practices" talk: 0.7.0 shipped the deny list, hook timeouts and the prompt audit; this release adds the done gate, a sandbox profile to pilot, a fresh verifier for review findings, a CI check and a guide to the settings a plugin can't ship.
