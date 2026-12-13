@@ -31,7 +31,8 @@ Also look for:
 - **Navigation:** the agent took long to find something. Add a pointer.
 - **Missing information:** logs, a schema or a runbook the agent couldn't reach.
 - **Tool economy:** expensive or repeated calls a small script would replace.
-- **Dead rules:** instructions that changed nothing. Remove them.
+- **Dead rules:** instructions that changed nothing. Remove them. A hook or deny rule that only encodes a preference goes too.
+- **Still in the loop:** each approval the user had to give and each correction they repeated. Turn it into a deny rule, a trusted domain for the tool's auto mode or sandbox, or a CI check, so the next run doesn't need them.
 
 ## 4. Report, then fix with the user's OK
 

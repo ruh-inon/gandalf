@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -18,6 +18,42 @@ function exec(script, input, { harness, env = {} } = {}) {
   });
   assert.strictEqual(r.status, 0, 'hooks always exit 0');
   return r.stdout ? JSON.parse(r.stdout) : null;
+}
+
+// The same as exec without blocking, so a long list of commands can run several hooks at once.
+function execSoon(script, input, harness) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('node', [path.join(ROOT, 'hooks/scripts', script), '--harness', harness], { env: { ...process.env, ...CLEAN_ENV } });
+    let out = '';
+    child.stdout.on('data', (chunk) => (out += chunk));
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out ? JSON.parse(out) : null) : reject(new Error(`hooks always exit 0, got ${code}`))));
+    child.stdin.on('error', reject);
+    child.stdin.end(JSON.stringify(input));
+  });
+}
+
+// What each tool sends guard-bash for one shell command.
+const SHELL_INPUT = {
+  claude: (command) => ({ tool_name: 'Bash', tool_input: { command } }),
+  cursor: (command) => ({ hook_event_name: 'beforeShellExecution', command, cwd: '/r' }),
+  codex: (command) => ({ turn_id: 't1', tool_name: 'Bash', tool_input: { command } }),
+};
+
+// One hook run per item and tool, a few at a time: a Map of item -> { claude, cursor, codex } outputs.
+// inputs says what each tool sends the hook for an item.
+async function inEveryTool(script, inputs, items) {
+  const results = new Map(items.map((item) => [item, {}]));
+  const jobs = items.flatMap((item) => Object.keys(inputs).map((tool) => ({ item, tool })));
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const { item, tool } = jobs[next++];
+      results.get(item)[tool] = await execSoon(script, inputs[tool](item), tool);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(2, require('os').cpus().length) }, worker));
+  return results;
 }
 
 // Normalise each tool's output to { decision, reason } so one assertion style fits all three.
@@ -38,8 +74,15 @@ function fakeRepo(branch, { worktree = false } = {}) {
   return dir;
 }
 
+// Stand-ins for secrets, built at run time so no line of this file is one to a scanner. A real token is random,
+// so these never repeat one character; a real key has base64 lines under its header.
+const fakeToken = (prefix, length) => prefix + 'aB3dE5fG7h'.repeat(Math.ceil(length / 10)).slice(0, length);
+const KEY_HEADER = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ');
+const KEY_LINE = 'Zm9vYmFy'.repeat(8);
+const AWS_KEY = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+
 // --- Claude Code ---------------------------------------------------------------
-const bash = (command, env) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command } }, { harness: 'claude', env });
+const bash = (command, env) => exec('guard-bash.js', SHELL_INPUT.claude(command), { harness: 'claude', env });
 const edit = (tool_input, env) => exec('guard-edit.js', { tool_name: 'Write', tool_input }, { harness: 'claude', env });
 
 test('claude guard-bash: blocks force-push, allows --force-with-lease', () => {
@@ -96,7 +139,7 @@ test('claude guard-bash: a push with no target asks only when the current branch
   const at = (command, cwd) => exec('guard-bash.js', { tool_name: 'Bash', tool_input: { command }, cwd }, { harness: 'claude' });
   const onMain = fakeRepo('main');
   const onFeat = fakeRepo('feat/x');
-  for (const c of ['git push', 'git push -u origin', 'git push origin HEAD']) {
+  for (const c of ['git push', 'git push -u origin', 'git push origin HEAD', 'git push origin @']) {
     assert.strictEqual(decision(at(c, onMain)), 'ask', c);
   }
   assert.strictEqual(decision(at('git push', path.join(onMain, 'src'))), 'ask', 'found from a subfolder');
@@ -145,6 +188,37 @@ test('claude guard-bash: stays fast on long or odd git commands', () => {
   }
 });
 
+test('claude guard-bash: root deletes are caught in any flag order or spelling, and stay fast', () => {
+  for (const c of ['rm -Rf /', 'rm -rf ~/', 'rm -r -f /', 'rm --recursive --force /', 'rm -rf "$HOME"', 'rm -rf ${HOME}/', 'rm -rf /*', 'sudo /bin/rm -fr ~']) {
+    assert.strictEqual(decision(bash(c)), 'deny', c);
+  }
+  for (const c of ['rm -rf ./build', 'rm -rf /tmp/x', 'rm -rf ~/project/build', 'rm -f /', 'echo "rm -rf /tmp"']) {
+    assert.strictEqual(bash(c), null, c);
+  }
+  // A long flag bundle used to backtrack for minutes, so the hook timed out and every rule failed open.
+  const started = Date.now();
+  assert.strictEqual(decision(bash(`rm -${'r'.repeat(20000)} /x; git push --force origin main`)), 'deny');
+  assert.ok(Date.now() - started < 3000, 'returned promptly');
+});
+
+test('claude guard-bash: every way to skip git hooks is blocked, other -n flags pass', () => {
+  for (const c of ['git commit -n -m x', 'git commit -nm x', 'git commit -m "x" -n', 'git -c core.hooksPath=/dev/null commit -m x', 'HUSKY=0 git commit -m x', 'HUSKY=0 git push']) {
+    assert.strictEqual(decision(bash(c)), 'deny', c);
+  }
+  for (const c of ['git commit -am "add the -n flag"', 'git commit -m "HUSKY=0 note"', 'git push -n origin feat/x', 'git merge -n feat/x', 'git commit --amend --no-edit']) {
+    assert.strictEqual(bash(c), null, c);
+  }
+});
+
+test('claude guard-bash: git clean asks with -f anywhere, gh approvals and merges ask in every spelling', () => {
+  for (const c of ['git clean -fdx', 'git clean -xdf', 'git clean -d -f', 'git clean --force', 'gh pr review 2 -a', 'gh api repos/o/r/pulls/1/reviews -f event=APPROVE', 'gh api repos/o/r/merges -f base=main -f head=x', 'gh api -X POST repos/o/r/merges']) {
+    assert.strictEqual(decision(bash(c)), 'ask', c);
+  }
+  for (const c of ['git clean -n', 'git clean -dn', 'gh pr review 2 -r -b "fix"', 'gh api repos/o/r/pulls/1/merge', 'gh api repos/o/r/issues/1/comments -f body=hi', 'cat .env.example', 'cat .env.template']) {
+    assert.strictEqual(bash(c), null, c);
+  }
+});
+
 test('claude guard-bash: rules can be disabled', () => {
   assert.strictEqual(bash('git push origin main', { GANDALF_DISABLED: 'push-main' }), null);
   assert.strictEqual(bash('git push --force', { GANDALF_HOOKS: 'off' }), null);
@@ -154,8 +228,8 @@ test('claude guard-bash: rules can be disabled', () => {
 });
 
 test('claude guard-edit: secrets denied, env asks, lint config asks, normal passes', () => {
-  assert.strictEqual(decision(edit({ file_path: 'a.js', content: 'const k = "AKIAABCDEFGHIJKLMNOP";' })), 'deny');
-  assert.strictEqual(decision(edit({ file_path: 'k.pem', content: '-----BEGIN PRIVATE KEY-----\nabc' })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'a.js', content: `const k = "${AWS_KEY}";` })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'k.pem', content: `${KEY_HEADER}\n${KEY_LINE}\n` })), 'deny');
   assert.strictEqual(decision(edit({ file_path: '/r/.env', content: 'A=1' })), 'ask');
   assert.strictEqual(edit({ file_path: '/r/.env.example', content: 'A=' }), null);
   assert.strictEqual(decision(edit({ file_path: '/r/eslint.config.js', content: 'x' })), 'ask');
@@ -163,10 +237,10 @@ test('claude guard-edit: secrets denied, env asks, lint config asks, normal pass
 });
 
 test('claude guard-edit: reads Edit, MultiEdit and NotebookEdit inputs, ignores the replaced text', () => {
-  assert.strictEqual(decision(edit({ file_path: 'a.js', old_string: 'x', new_string: 'AKIAABCDEFGHIJKLMNOP' })), 'deny');
-  assert.strictEqual(decision(edit({ file_path: 'a.js', edits: [{ old_string: 'x', new_string: 'ghp_' + 'a'.repeat(36) }] })), 'deny');
-  assert.strictEqual(decision(edit({ notebook_path: 'n.ipynb', new_source: 'sk-' + 'a'.repeat(40) })), 'deny');
-  assert.strictEqual(edit({ file_path: 'a.js', old_string: 'AKIAABCDEFGHIJKLMNOP', new_string: 'process.env.KEY' }), null);
+  assert.strictEqual(decision(edit({ file_path: 'a.js', old_string: 'x', new_string: AWS_KEY })), 'deny');
+  assert.strictEqual(decision(edit({ file_path: 'a.js', edits: [{ old_string: 'x', new_string: fakeToken('ghp_', 36) }] })), 'deny');
+  assert.strictEqual(decision(edit({ notebook_path: 'n.ipynb', new_source: fakeToken('sk-', 40) })), 'deny');
+  assert.strictEqual(edit({ file_path: 'a.js', old_string: AWS_KEY, new_string: 'process.env.KEY' }), null);
 });
 
 test('claude guard-edit: weakened-check asks only when a silencer or skip is new', () => {
@@ -193,7 +267,7 @@ test('claude output shape', () => {
 });
 
 // --- Cursor --------------------------------------------------------------------
-const cursorShell = (command) => exec('guard-bash.js', { hook_event_name: 'beforeShellExecution', command, cwd: '/r' }, { harness: 'cursor' });
+const cursorShell = (command) => exec('guard-bash.js', SHELL_INPUT.cursor(command), { harness: 'cursor' });
 const cursorEdit = (tool_input) => exec('guard-edit.js', { hook_event_name: 'preToolUse', tool_name: 'Write', tool_input }, { harness: 'cursor' });
 
 test('cursor guard-bash: beforeShellExecution input, deny and ask both supported', () => {
@@ -216,7 +290,7 @@ test('cursor guard-bash: remote-repo rules, and a plain push from main uses the 
 });
 
 test('cursor guard-edit: preToolUse has no ask, so env edits deny and lint config warns', () => {
-  assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+  assert.strictEqual(cursorEdit({ file_path: 'a.js', contents: AWS_KEY }).permission, 'deny');
   const env = cursorEdit({ file_path: '/r/.env.local', contents: 'A=1' });
   assert.strictEqual(env.permission, 'deny');
   assert.match(env.agent_message, /can't pause for a yes/);
@@ -233,11 +307,11 @@ test('cursor guard-edit: weakened-check warns through ask', () => {
 });
 
 test('cursor guard-edit: unknown edit tool fields are still scanned for secrets', () => {
-  assert.strictEqual(cursorEdit({ target_file: 'a.js', streamingContent: 'AKIAABCDEFGHIJKLMNOP' }).permission, 'deny');
+  assert.strictEqual(cursorEdit({ target_file: 'a.js', streamingContent: AWS_KEY }).permission, 'deny');
 });
 
 // --- Codex ---------------------------------------------------------------------
-const codexBash = (command) => exec('guard-bash.js', { turn_id: 't1', tool_name: 'Bash', tool_input: { command } }, { harness: 'codex' });
+const codexBash = (command) => exec('guard-bash.js', SHELL_INPUT.codex(command), { harness: 'codex' });
 const codexPatch = (patch) => exec('guard-edit.js', { turn_id: 't1', tool_name: 'apply_patch', tool_input: { command: patch } }, { harness: 'codex' });
 const patch = (...body) => ['*** Begin Patch', ...body, '*** End Patch'].join('\n');
 
@@ -268,10 +342,10 @@ test('codex guard-bash: array commands are joined', () => {
 });
 
 test('codex guard-edit: apply_patch added lines and file headers are checked', () => {
-  assert.strictEqual(decision(codexPatch(patch('*** Add File: src/k.js', '+const k = "AKIAABCDEFGHIJKLMNOP";'))), 'deny');
+  assert.strictEqual(decision(codexPatch(patch('*** Add File: src/k.js', `+const k = "${AWS_KEY}";`))), 'deny');
   assert.strictEqual(decision(codexPatch(patch('*** Update File: .env', '@@', '-A=1', '+A=2'))), 'deny');
   assert.strictEqual(decision(codexPatch(patch('*** Update File: src/a.js', '*** Move to: .env.prod', '@@', '+B=1'))), 'deny');
-  assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', '-const k = "AKIAABCDEFGHIJKLMNOP";', '+const k = process.env.K;')), null, 'removed lines are not new content');
+  assert.strictEqual(codexPatch(patch('*** Update File: src/a.js', '@@', `-const k = "${AWS_KEY}";`, '+const k = process.env.K;')), null, 'removed lines are not new content');
   assert.strictEqual(codexPatch(patch('*** Add File: src/ok.ts', '+export const a = 1;')), null);
 });
 
@@ -284,14 +358,219 @@ test('codex guard-edit: warn-only rules warn the user and the model without bloc
   }
 });
 
+// --- Text that is only talked about, and runs that change nothing ---------------
+// Thirteen everyday commands a probe of 72 found stopped in every tool although nothing destructive would run.
+const FALSE_ALARMS = [
+  'git commit -m "fix: handle DROP TABLE in migration parser"',
+  'git log --grep="drop table" --oneline',
+  'grep -rn "DROP TABLE" db/migrations/',
+  'grep -rn "TRUNCATE TABLE" src/',
+  'psql -c "SELECT 1" && echo "no drop table here"',
+  'npm test -- -t "drop table is rejected"',
+  'rg "terraform apply" docs/',
+  'echo "run terraform apply after review" >> RUNBOOK.md',
+  'cat docs/deploy.md | grep "kubectl apply"',
+  'kubectl apply --dry-run=client -f k8s/',
+  'kubectl apply -f k8s/ --dry-run=server',
+  'helm upgrade --dry-run api ./chart',
+  'terraform apply -help',
+];
+// The same reading in the forms agents write most: heredoc commits and PR bodies, notes, searches.
+const ONLY_TEXT = [
+  "git commit -m \"$(cat <<'EOF'\nfix: stop DROP TABLE reaching prod\n\nRun terraform apply only after review.\nEOF\n)\"",
+  "gh pr create --title \"Guard fix\" --body \"$(cat <<'EOF'\nAfter merge, run kubectl apply -f k8s/.\nEOF\n)\"",
+  "cat > docs/runbook.md <<'EOF'\nRollback: helm upgrade api ./chart --version 1.2\nEOF",
+  'git add -A && git commit -m "docs: when git push --force is allowed" && git push origin feat/x',
+  'grep -rn "git push --force" docs/ | head -5',
+  'git commit -m "docs: say why --no-verify and core.hooksPath = x are blocked"',
+  'git stash push -m "wip before terraform apply"',
+  'gh issue comment 12 --body "use gh pr merge once CI is green"',
+  'echo "== terraform destroy comes next ==" && terraform plan',
+  'mkdir -p notes && echo "kubectl delete ns staging was run by hand" >> notes/log.md',
+  'kubectl delete pod api-0 --dry-run=client',
+  'terraform destroy --help',
+  'helm uninstall -h',
+];
+// What must keep stopping, with the decision Claude Code and Cursor give. Codex turns each into a deny.
+const STILL_STOPS = [
+  // a shell, ssh, a database client or an unknown command gets the quoted text
+  ['bash -c "terraform apply -auto-approve"', 'ask'],
+  ["sh -c 'kubectl delete ns production'", 'ask'],
+  ['ssh deploy@host "helm uninstall api"', 'ask'],
+  ['psql -c "DROP TABLE users"', 'ask'],
+  ['sqlite3 test.db "DROP TABLE IF EXISTS tmp_fixture"', 'ask'],
+  ['psql "$DATABASE_URL" -c "TRUNCATE TABLE sessions"', 'ask'],
+  ['docker exec db psql -c "TRUNCATE TABLE sessions"', 'ask'],
+  ['echo "DROP TABLE users;" | psql "$DATABASE_URL"', 'ask'],
+  ['echo "terraform destroy -auto-approve" | sh', 'ask'],
+  ['eval "kubectl delete pod api-0"', 'ask'],
+  ["python -c \"import os; os.system('terraform destroy')\"", 'ask'],
+  ["rails runner \"ActiveRecord::Base.connection.execute('DROP TABLE users')\"", 'ask'],
+  ['wp db query "DROP TABLE wp_posts"', 'ask'],
+  ['bash -c "git push -f origin x"', 'deny'],
+  // a command inside otherwise harmless text still runs
+  ['echo "result: $(kubectl delete pod api-0)"', 'ask'],
+  ['echo "done `terraform apply`"', 'ask'],
+  ['git commit -m "$(terraform destroy)"', 'ask'],
+  ['$(echo "terraform destroy")', 'ask'],
+  ['CMD="git push --force"; $CMD', 'deny'],
+  ["git submodule foreach 'git reset --hard'", 'ask'],
+  ['git commit -m "docs" && git push --force', 'deny'],
+  ['git commit -m "tidy up" && terraform apply', 'ask'],
+  ['git commit -m "tidy up" --no-verify', 'deny'],
+  // git and gh keep their text, and the same line reads it back into something that runs it
+  ['git commit -m "git push --force origin main" && git log -1 --format=%B | sh', 'deny'],
+  ['git commit -m "terraform destroy" && git log -1 --format=%B | sh', 'ask'],
+  ['git commit -m "DROP TABLE users" && psql -c "$(git log -1 --format=%B)"', 'ask'],
+  ["git tag -a v9 -m \"kubectl delete ns prod\" && git tag -l --format='%(contents)' v9 | bash", 'ask'],
+  ['gh pr create --title t --body "terraform destroy" && gh pr view --json body -q .body | sh', 'ask'],
+  // a heredoc is a script for a shell or a database client
+  ["bash <<'EOF'\nterraform destroy\nEOF", 'ask'],
+  ['cat <<EOF | psql\nDROP TABLE users;\nEOF', 'ask'],
+  ['psql <<SQL\nTRUNCATE TABLE sessions;\nSQL', 'ask'],
+  // text written to a file, then something run on the same line
+  ["cat > /tmp/q.sql <<'EOF'\nDROP TABLE users;\nEOF\npsql -f /tmp/q.sql", 'ask'],
+  ['echo "DROP TABLE users;" > q.sql && sqlite3 app.db < q.sql', 'ask'],
+  ['echo "terraform destroy -auto-approve" | sort -o run.sh; sh run.sh', 'ask'],
+  // a test runner runs the test file and git runs the hook, so a file saved on the same line is read
+  ["cat > t.test.js <<'EOF'\nexecSync('terraform destroy')\nEOF\njest t.test.js", 'ask'],
+  ["cat > .git/hooks/pre-commit <<'EOF'\nkubectl delete ns prod\nEOF\ngit commit -m tidy", 'ask'],
+  // a flag that hands over a program counts when it is quoted too
+  ['go test "-exec" "sh -c \'terraform destroy\'" ./...', 'ask'],
+  ['git grep -O"terraform destroy" x', 'ask'],
+  // after alias, eval or source, echo may not be echo
+  ['alias echo="bash -c"\necho "terraform destroy now"', 'ask'],
+  ['eval \'echo() { sh -c "$1"; }\'; echo "kubectl delete ns prod"', 'ask'],
+  ['echo "${ terraform destroy; }"', 'ask'],
+  // loops, conditions and anything unbalanced are read whole, as before
+  ['for t in a b; do echo "DROP TABLE $t;"; done | psql', 'ask'],
+  ['if true; then echo "kubectl delete ns x" | sh; fi', 'ask'],
+  ['echo "terraform apply', 'ask'],
+  ['echo "x" > >(sh -c "terraform apply")', 'ask'],
+  // a real run is not a dry run
+  ['terraform apply -auto-approve', 'ask'],
+  ['kubectl delete ns production', 'ask'],
+  ['kubectl apply -f k8s/ --dry-run=none', 'ask'],
+  ['helm upgrade api ./chart --dry-run=false', 'ask'],
+  ['kubectl apply -f a.yaml && kubectl apply --dry-run=client -f b.yaml', 'ask'],
+  ['kubectl delete ns prod $(kubectl get ns -o name --dry-run=client)', 'ask'],
+  ['kubectl apply -f x --selector="app=x --dry-run=client"', 'ask'],
+  ['helm upgrade api ./chart -- --dry-run', 'ask'],
+  // deletes no one can undo: a Pulumi or CDK destroy, Terraform state, cloud CLIs, a DELETE with no WHERE
+  ['pulumi destroy --yes', 'ask'],
+  ['pulumi stack rm dev', 'ask'],
+  ['cdk destroy --force', 'ask'],
+  ['terraform state rm aws_db_instance.main', 'ask'],
+  ['tofu workspace delete staging', 'ask'],
+  ['aws s3 rm s3://backups --recursive', 'ask'],
+  ['aws --profile prod ec2 terminate-instances --instance-ids i-0abc', 'ask'],
+  ['aws rds delete-db-instance --db-instance-identifier main', 'ask'],
+  ['gcloud --project p compute instances delete vm-1 --zone z', 'ask'],
+  ['az group delete -n rg-prod --yes', 'ask'],
+  ['psql -c "DELETE FROM users"', 'ask'],
+  ["psql -c 'DELETE FROM \"users\";'", 'ask'],
+  ['psql -c "DELETE FROM a WHERE id = 1; DELETE FROM b"', 'ask'],
+];
+// Reads, previews, dry runs and a DELETE with a WHERE change nothing that can't be undone.
+const NOT_DESTRUCTIVE = [
+  'aws s3 ls s3://backups', 'aws ec2 describe-instances', 'aws s3 rm s3://b/x --dryrun', 'gcloud compute instances list',
+  'az group list', 'pulumi preview', 'grep -rn "DELETE FROM" src/', 'git commit -m "pulumi destroy and DELETE FROM users"',
+  'mysql -e "DELETE FROM sessions WHERE expires_at < NOW()"', 'psql <<SQL\nDELETE FROM sessions\nWHERE expires_at < now();\nSQL',
+];
+
+test('guard-bash: text that is only talked about passes in every tool', async () => {
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...FALSE_ALARMS, ...ONLY_TEXT, ...NOT_DESTRUCTIVE])) {
+    for (const tool of Object.keys(SHELL_INPUT)) assert.strictEqual(out[tool], null, `${tool}: ${c}`);
+  }
+});
+
+test('guard-bash: text that runs, and real infra runs, still stop in every tool', async () => {
+  const expected = new Map(STILL_STOPS);
+  assert.strictEqual(expected.size, STILL_STOPS.length, 'no command listed twice');
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...expected.keys()])) {
+    assert.strictEqual(decision(out.claude), expected.get(c), `claude: ${c}`);
+    assert.strictEqual(decision(out.cursor), expected.get(c), `cursor: ${c}`);
+    assert.strictEqual(decision(out.codex), 'deny', `codex: ${c}`);
+  }
+});
+
+test('guard-bash: a broken text reader leaves the rules reading the whole command', () => {
+  // A copy of the hook scripts with the reader swapped for one that fails to load, throws or answers nonsense.
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gandalf-hooks-'));
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  for (const f of fs.readdirSync(path.join(ROOT, 'hooks/scripts'))) fs.copyFileSync(path.join(ROOT, 'hooks/scripts', f), path.join(dir, 'scripts', f));
+  const broken = ["throw new Error('boom');", "exports.liveText = () => { throw new Error('boom'); };", "exports.liveText = () => '';", 'exports.liveText = () => 42;', 'exports.liveText = (c) => c.slice(1);'];
+  for (const body of broken) {
+    fs.writeFileSync(path.join(dir, 'scripts/shell-text.js'), body);
+    for (const [command, expected] of [['git commit -m "x y" && git push --force', 'deny'], ['grep -rn "a b" . && terraform apply', 'ask'], ['git status', null]]) {
+      const r = spawnSync('node', [path.join(dir, 'scripts/guard-bash.js'), '--harness', 'claude'], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), env: { ...process.env, ...CLEAN_ENV }, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0, 'still exits 0');
+      assert.strictEqual(decision(r.stdout ? JSON.parse(r.stdout) : null), expected, `${body} / ${command}`);
+    }
+  }
+});
+
+// --- Example keys and key headers -------------------------------------------------
+// What each tool sends guard-edit for a new file, given as [file, text].
+const NEW_FILE_INPUT = {
+  claude: ([file, text]) => ({ tool_name: 'Write', tool_input: { file_path: file, content: text } }),
+  cursor: ([file, text]) => ({ hook_event_name: 'preToolUse', tool_name: 'Write', tool_input: { file_path: file, contents: text } }),
+  codex: ([file, text]) => ({ turn_id: 't1', tool_name: 'apply_patch', tool_input: { command: patch(`*** Add File: ${file}`, ...text.split('\n').map((line) => `+${line}`)) } }),
+};
+
+test('guard-edit: a key header with no key, documented example keys and fillers pass in every tool', async () => {
+  const files = [
+    ['docs/tls.md', `Paste the block that starts with ${KEY_HEADER} into your vault, never into git.`],
+    ['tests/scanner.test.js', `assert.ok(scan('${KEY_HEADER}'));\nassert.ok(!scan('nothing here'));`],
+    ['docs/keys.md', `${KEY_HEADER}\n...\n-----END PRIVATE KEY-----`],
+    ['src/fixtures/creds.test.js', `const fake = '${'AKIA' + 'IOSFODNN7EXAMPLE'}';`],
+    ['README.md', `export GITHUB_TOKEN=${'ghp_' + 'x'.repeat(36)}`],
+    ['tests/scanner.test.js', `expect(scan('${'sk-' + 'a'.repeat(40)}')).toBe(true);`],
+    ['docs/setup.md', `SLACK_TOKEN=${'xoxb-' + '0'.repeat(12)}`],
+  ];
+  for (const [[, text], out] of await inEveryTool('guard-edit.js', NEW_FILE_INPUT, files)) {
+    for (const tool of Object.keys(NEW_FILE_INPUT)) assert.strictEqual(out[tool], null, `${tool}: ${text}`);
+  }
+});
+
+test('guard-edit: a key header with key material, and any token that looks random, are still denied in every tool', async () => {
+  const texts = [
+    `${KEY_HEADER}\n${KEY_LINE}\n${KEY_LINE}\n-----END PRIVATE KEY-----`,
+    `{ "private_key": "${KEY_HEADER}\\n${KEY_LINE}\\n-----END PRIVATE KEY-----\\n" }`,
+    `const key = '${KEY_HEADER}\\n' +\n  '${KEY_LINE}\\n';`,
+    `key: |\n    ${KEY_HEADER}\n    ${KEY_LINE}`,
+    `TLS_KEY="${KEY_HEADER} ${KEY_LINE} -----END PRIVATE KEY-----"`,
+    `${KEY_HEADER.replace('PRIVATE', 'RSA PRIVATE')}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0011223344556677\n\n${KEY_LINE}`,
+    `Docs: the block starts with ${KEY_HEADER}.\n\n${KEY_HEADER}\n${KEY_LINE}`,
+    `aws_access_key_id = ${AWS_KEY}`,
+    `aws_access_key_id = ${'AKIA' + 'IOSFODNN7EXAMPLX'}`,
+    `token: ${fakeToken('ghp_', 36)}`,
+    `OPENAI_API_KEY=${fakeToken('sk-', 40)}`,
+    `SLACK_TOKEN=${fakeToken('xoxb-', 24)}`,
+    `${'ghp_' + 'x'.repeat(36)} then ${fakeToken('ghp_', 36)}`,
+  ];
+  for (const [[, text], out] of await inEveryTool('guard-edit.js', NEW_FILE_INPUT, texts.map((text) => ['src/config.js', text]))) {
+    for (const tool of Object.keys(NEW_FILE_INPUT)) assert.strictEqual(decision(out[tool]), 'deny', `${tool}: ${text.slice(0, 40)}`);
+  }
+});
+
+test('secrets: stays fast on a large file full of headers and near-tokens', () => {
+  const { hasSecret } = require(path.join(ROOT, 'hooks/scripts/secrets.js'));
+  for (const text of [`${KEY_HEADER} and so on.\n`.repeat(40000), 'sk-abc '.repeat(150000), `${'ghp_' + 'x'.repeat(36)} `.repeat(30000), 'a'.repeat(1000000)]) {
+    const started = Date.now();
+    assert.strictEqual(hasSecret(text), false);
+    assert.ok(Date.now() - started < 2000, `returned promptly for ${text.slice(0, 20)}...`);
+  }
+});
+
 // --- One answer per call ---------------------------------------------------------
 test('the strictest rule wins when several match', () => {
-  const out = verdict(edit({ file_path: '/r/.env.local', content: 'KEY=AKIAABCDEFGHIJKLMNOP' }));
+  const out = verdict(edit({ file_path: '/r/.env.local', content: `KEY=${AWS_KEY}` }));
   assert.strictEqual(out.decision, 'deny', 'a secret in an env file is denied, not just asked');
   assert.doesNotMatch(out.reason, /Confirm first/, 'only the deny reasons are shown');
   const both = verdict(bash('git push --force origin main'));
   assert.strictEqual(both.decision, 'deny');
-  const multi = verdict(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+x', '*** Add File: k.js', '+AKIAABCDEFGHIJKLMNOP')));
+  const multi = verdict(codexPatch(patch('*** Update File: eslint.config.js', '@@', '+x', '*** Add File: k.js', `+${AWS_KEY}`)));
   assert.strictEqual(multi.decision, 'deny', 'a later file in the same patch still counts');
 });
 
@@ -327,10 +606,12 @@ test('session-start injects rules in each tool format', () => {
     const out = exec('session-start.js', { hook_event_name: 'SessionStart' }, { harness: h }).hookSpecificOutput;
     assert.strictEqual(out.hookEventName, 'SessionStart');
     assert.match(out.additionalContext, /gandalf:workflow/);
+    assert.match(out.additionalContext, /Before any task, be sure what the user wants and why\..*gandalf:grill/, 'every session starts with the ask-first rule');
   }
   const cursor = exec('session-start.js', {}, { harness: 'cursor' });
   assert.deepStrictEqual(Object.keys(cursor), ['additional_context']);
   assert.match(cursor.additional_context, /gandalf:workflow/);
+  assert.match(cursor.additional_context, /gandalf:grill/);
 });
 
 test('guard-edit: only the user creates memory-bank/, in every tool', () => {
@@ -427,6 +708,11 @@ test('session-start reads the team focus, your own now file and what is open, ea
     assert.doesNotMatch(text, /Login|- Export/, 'finished and merely open items are counted, not listed');
   }
   assert.match(sessionCtx(dir, 'claude', { GANDALF_USER: 'carol' }), /No now file for you yet \(memory-bank\/now\/carol\.md\)/);
+  put(dir, { 'memory-bank/todo/2026-12-02-importer.md': ITEM(`Importer ${'and more '.repeat(40)}`, 'doing', 'alice') });
+  const titled = sessionCtx(dir);
+  assert.match(titled, /- Importer (and more ){10}a\.\.\. \[cut\] \(doing, alice\)/, 'a long title is cut, since titles reach the agent');
+  assert.doesNotMatch(titled, /(and more ){11}/);
+  put(dir, { 'memory-bank/todo/2026-12-02-importer.md': ITEM('Importer', 'doing', 'alice') });
   put(dir, { 'memory-bank/now/alice.md': `# Now\n${'x'.repeat(10000)}` });
   const long = sessionCtx(dir);
   assert.match(long, /\[cut: this file is longer than one screen; trim it\]/);
@@ -530,7 +816,8 @@ test('guard-edit and the memory check share one list of secret patterns', () => 
   assert.match(guard, /require\('\.\/secrets'\)/);
   assert.doesNotMatch(guard, /AKIA/, 'no second copy of the patterns');
   const { hasSecret, personalData } = require(path.join(ROOT, 'hooks/scripts/secrets.js'));
-  assert.ok(hasSecret(`key AKIA${'B'.repeat(16)}`));
+  assert.ok(hasSecret(`key ${fakeToken('AKIA', 16).toUpperCase()}`));
+  assert.ok(!hasSecret(`key AKIA${'B'.repeat(16)}`), 'one character repeated is a filler, not a key');
   assert.deepStrictEqual(personalData('mail jane@acme.io, card 4111-1111-1111-1111'), ['an email address', 'a card number']);
   assert.deepStrictEqual(personalData('docs@example.com, 12345-67890-12345, 41234567890123@users.noreply.github.com'), [], 'no false alarms on doc addresses, non-card numbers or git aliases');
 });
@@ -545,10 +832,11 @@ test('hooks fail open on garbage input in every tool', () => {
 
 test('each tool hook file calls existing scripts with its own --harness', () => {
   // Cursor gets its rules from rules/gandalf.mdc instead of a sessionStart hook, so it wires two.
+  // Claude Code also wires the done gate on three events; Cursor and Codex don't have it yet.
   // Each tool finds the plugin its own way: Claude and Codex expand a root variable, Cursor runs
   // plugin hooks from the plugin folder, so its paths are relative.
   const files = {
-    'hooks.json': ['claude', 3, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/'],
+    'hooks.json': ['claude', 6, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/'],
     'hooks-cursor.json': ['cursor', 2, 'node ./hooks/scripts/'],
     'hooks-codex.json': ['codex', 3, 'node "${PLUGIN_ROOT}/hooks/scripts/'],
   };
@@ -566,4 +854,50 @@ test('each tool hook file calls existing scripts with its own --harness', () => 
       assert.ok(c.startsWith(prefix), `${file} must start with ${prefix}: ${c}`);
     }
   }
+});
+
+// --- Deploys, secrets in commands and shell writes warn first (0.10.0) -------
+const NEW_WARNS = [
+  'pulumi up --yes', 'cdk deploy', 'kubectl scale deploy api --replicas=0', 'kubectl drain node-1', 'kubectl rollout restart deploy/api', 'helm install api ./chart', 'gh workflow run deploy.yml',
+  'echo KEY=1 > .env', 'cp .env.example .env', 'tee -a .env.local < x', "sed -i 's/error/off/' .eslintrc.json", 'mv eslint.config.new.js eslint.config.js',
+];
+const STILL_PASS = [
+  'aws s3 ls', 'aws s3 rm --help', 'aws ec2 describe-instances', 'gcloud compute instances list', 'az group list', 'pulumi preview', 'cdk diff',
+  'psql -c "DELETE FROM users WHERE id = 1"', 'psql -c "DELETE FROM users u WHERE u.id = 1"', 'grep -rn "DELETE FROM users" src/',
+  'echo "aws ec2 terminate-instances and pulumi up" >> notes.md', 'gh workflow list', 'cp .env backup.txt', 'cp .env.example .env.sample',
+  'npm test 2>&1 | tee out.log', 'cat .eslintrc.json', 'git commit -m "run cdk deploy after merge"',
+];
+const warned = (out) => !!out && /^\[gandalf\] /.test(out.systemMessage || '') && out.hookSpecificOutput.additionalContext === out.systemMessage && out.hookSpecificOutput.permissionDecision === undefined;
+
+test('guard-bash: deploys and shell writes to .env or lint config warn in Claude Code and Codex, and never block', async () => {
+  const token = fakeToken('ghp_', 36);
+  const secrets = [`export TOKEN=${token}`, `cat > config.txt <<'EOF'\napi_key: ${token}\nEOF`];
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, [...NEW_WARNS, ...secrets])) {
+    assert.ok(warned(out.claude), `claude warns: ${c}`);
+    assert.ok(warned(out.codex), `codex warns: ${c}`);
+    assert.strictEqual(out.cursor, null, `cursor stays silent, since an ask there would stop the command: ${c}`);
+    assert.doesNotMatch(JSON.stringify(out.claude), new RegExp(token), 'never echoes the secret');
+  }
+});
+
+test('guard-bash: the new rules leave everyday commands alone in every tool', async () => {
+  for (const [c, out] of await inEveryTool('guard-bash.js', SHELL_INPUT, STILL_PASS)) {
+    for (const tool of ['claude', 'cursor', 'codex']) assert.strictEqual(out[tool], null, `${tool}: ${c}`);
+  }
+});
+
+test('guard-bash: GANDALF_PROTECTED_BRANCHES adds branches to main and master, never takes them away', () => {
+  const env = { GANDALF_PROTECTED_BRANCHES: 'develop, release/*' };
+  for (const c of ['git push origin develop', 'git push origin release/1.2', 'git push origin main', 'git push origin HEAD:refs/heads/release/2']) {
+    assert.strictEqual(decision(bash(c, env)), 'ask', c);
+  }
+  for (const c of ['git push origin feat/develop', 'git push origin releases', 'git push origin develop-x']) assert.strictEqual(bash(c, env), null, c);
+  assert.strictEqual(bash('git push origin develop'), null, 'develop is only protected when listed');
+  const plain = exec('guard-bash.js', SHELL_INPUT.claude('git push'), { harness: 'claude', env });
+  assert.strictEqual(plain, null, 'no cwd: a plain push is never guessed');
+  const onDevelop = exec('guard-bash.js', { ...SHELL_INPUT.claude('git push'), cwd: fakeRepo('develop') }, { harness: 'claude', env });
+  assert.strictEqual(decision(onDevelop), 'ask', 'a plain push while on a listed branch asks');
+  assert.strictEqual(decision(bash('git push origin main', { GANDALF_PROTECTED_BRANCHES: '(.*' })), 'ask', 'a list that is not branch names adds nothing and breaks nothing');
+  assert.strictEqual(decision(exec('guard-bash.js', SHELL_INPUT.cursor('git push origin develop'), { harness: 'cursor', env })), 'ask');
+  assert.strictEqual(decision(exec('guard-bash.js', SHELL_INPUT.codex('git push origin develop'), { harness: 'codex', env })), 'deny');
 });

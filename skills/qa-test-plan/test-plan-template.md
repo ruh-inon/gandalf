@@ -11,10 +11,14 @@ date: YYYY-MM-DD
 - Build / environment:
 - Test data (no real customer data):
 
+## Entry and exit criteria
+- Entry (before testing starts):
+- Exit (testing is done when): every high-risk case passed; no open S1 or S2; known issues accepted by the PO
+
 ## Cases
-| ID | AC | Steps | Expected | Auto? |
-|---|---|---|---|---|
-| TC-1 | AC-1 | | | unit / int / e2e / manual |
+| ID | AC | Risk | Steps | Expected | Auto? |
+|---|---|---|---|---|---|
+| TC-1 | AC-1 | high / med / low | | | unit / int / e2e / manual |
 
 ## Edge, negative and permission cases
 | ID | Case | Expected |
@@ -25,6 +29,10 @@ date: YYYY-MM-DD
 
 ## Regression areas
 -
+
+## Exploratory charters
+| Charter: explore <area> with <resources> to discover <risk> | Time box | Notes and bugs found |
+|---|---|---|
 
 ## Known issues
 -

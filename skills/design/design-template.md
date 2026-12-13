@@ -30,6 +30,7 @@ date: YYYY-MM-DD
 - Interfaces and contracts:
 - Data model and migration:
 - Observability (logs, metrics, alerts):
+- SLO and its alert (from the spec; user-facing services):
 - Rollout and rollback:
 
 ## Follow-ups

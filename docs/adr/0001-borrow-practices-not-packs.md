@@ -1,6 +1,6 @@
 # 0001. Borrow practices, not skill packs
 
-- Status: Accepted
+- Status: Accepted. The size figures under Consequences no longer hold: the skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, and 18 descriptions load in every session. Tests hold each skill and description to the limits in [CLAUDE.md](../../CLAUDE.md) rule 1; nothing limits the total. The rest stands.
 - Date: 2026-11-29
 - Links: [CHANGELOG 0.2.0](../../CHANGELOG.md#020---2026-11-29)
 
@@ -24,13 +24,14 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 |---|---|---|
 | The full agent-skills pack | Addy | Overlaps superpowers and adds a second router |
 | Anti-rationalization tables in every skill | Addy | superpowers already has them for the build loop; would triple skill size |
-| Routing and behaviour evals | Addy | Add when a skill fails to fire in a real session |
+| Behaviour evals (did the skill do its job well) | Addy | Add when a skill misbehaves in a real session. Routing evals were taken up in [ADR 0008](0008-routing-evals.md) |
 | Frontend, web perf, a11y, DevTools skills | Addy | Per project: `npx skills add addyosmani/agent-skills --skill <name>` |
 | Wayfinder, triage, setup wizard | Matt | Tied to an issue tracker; Gandalf keeps tickets in git |
 | Glossary and domain-modeling skills | Matt | Candidate for DDD-heavy repos only |
 | poteto-mode, the principle skills, model panels, formal verification | pstack | One person's high-autonomy style; three frontier models per review |
 | Handoff, pause, session pickup | all three | This is the memory bank, designed separately |
 | The gru-minion plugin, or a model-routing skill | DreamRunnerMoshi/gru_minion | Its CLI gives a cheap model an unsandboxed shell and sends code to OpenRouter vendors; its own data shows higher total cost in 2 of 3 model pairs; superpowers already picks a model per task. Its doctrine lives on in `delegate` |
+| A stack pack per language (.NET, Kotlin Android, PHP, Go...) | Considered in ADR 0006 | ADR 0006: detect the code's architecture and use one stack-agnostic baseline instead. A pack still needs a stack the team ships and an owner (ADR 0003) |
 | PR-side agents: auto-fix on push, policy-based auto-approval (Claude Ship, Nov 2026) | Anthropic | They run server-side against GitHub rules; a local plugin can't hold that gate. Approval stays with people. Use Claude Ship itself if a team wants it |
 
 ## Consequences

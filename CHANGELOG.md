@@ -6,6 +6,234 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+Gandalf covers more of the people who keep software running, not only the person typing the code. This release builds the remaining moves from the December 2026 vision audit: reviews that size their own risk, a lead's weekly view, postmortems and runbooks, forge guards that make review tiers hold, deeper QA plans, AI-feature threats, warn-first shell rules, and routing evals that check the right skill loads.
+
+### Added
+
+- `code-review` sizes the diff (past about 400 changed lines it proposes a split; past 1,000 it asks first) and gives it a risk tier: high for auth, payments, secrets, migrations, data deletes, infrastructure, CI, rule files and anything costly to reverse; low for docs and comments; standard otherwise. The tier picks the review mode and how many people should review, from `review-modes.md` next to the skill: CI alone, one reviewer, or two approvers including CODEOWNERS plus a break-it round and mutation testing on the changed files. This replaces 0.9.0's review tier, which said the same thing in fewer places. The report also drafts the PR description.
+- One severity scale, `skills/code-review/severity.md` (Blocking, Should fix, Nit), mapped to security's Critical to Low, QA's S1 to S4 and superpowers' Critical, Important and Minor. `code-review`, `security-review`, `design` review mode and `qa-fix` use it.
+- `design` has a review mode for someone else's design doc, RFC or ADR: the architect reviewer checks forces, options, scale, failure modes, security, run cost and rollback, gives a verdict and drafts the comments. It posts nothing unless asked. `design` itself is now for changes that are costly to reverse.
+- `scope` keeps one spec per feature: it looks for an existing spec first (`memory-bank/specs/` and `docs/superpowers/specs/`) and fills it in place. Specs and designs carry an SLO line; `deploy-check` asks for the alert that guards it.
+- `qa-fix` writes a blameless postmortem to `memory-bank/postmortems/` after an S1 or S2 or any rollback (`postmortem-template.md`). `deploy-check` keeps a runbook per service in `memory-bank/runbooks/` (`runbook-template.md`) and checks it covers the change.
+- `qa-test-plan`: entry and exit criteria, a risk rating per case, and exploratory charters.
+- `security-review` threat-models AI features with the OWASP Top 10 for LLM Applications and the OWASP agentic risks; its audit mode and the security reviewer check for untrusted text reaching a prompt, model output treated as trusted, tools an agent can call without a person's yes, and token and cost limits.
+- `setup-project` offers forge guards, each on its own yes (`forge-guards.md`, ADR 0007): a CODEOWNERS draft, GitHub ruleset settings for `main` for you to apply, and `ci-checks.yml`, a pull request workflow with a secret scan (gitleaks, checksum-verified), a dependency scan (OSV-Scanner) and the floor guard. Every action is pinned by commit and the workflow can only read the repo.
+- `memory-bank.js digest --since <date>`: what was decided, finished, started and blocked, what waits on a decision, the team focus and each person's now file. `update lead` starts from it.
+- `guard-bash` warns, for now, on four more things (CLAUDE.md rule 5): `deploy-run` (`pulumi up`, `cdk deploy`, `kubectl patch`, `scale`, `drain` or `rollout restart`, `helm install` or `rollback`, `gh workflow run`), `secret-in-command` (a key or token typed into a command), `env-write` (a shell command that writes a `.env` file) and `lint-config-write` (a shell command that writes a lint config such as `.eslintrc` or `ruff.toml`). They can become asks in a later minor release.
+- `GANDALF_PROTECTED_BRANCHES` (comma-separated, `*` allowed) adds branches to `push-main`'s list. It only adds: `main` and `master` stay protected.
+- Routing evals (ADR 0008): `evals/` holds a case per model-invoked skill for `claude plugin eval`, plus two that must load no Gandalf skill. A manual workflow, `.github/workflows/evals.yml`, runs them on the `ANTHROPIC_API_KEY` secret with the model pinned and a cost ceiling. An offline test checks every skill has a case.
+- GUIDE: a "For your role" table (lead, architect, principal or senior engineer, QA, DevOps or SRE, security), and notes on design review, postmortems, runbooks, the lead's view and the forge guards.
+
+### Changed
+
+- `workflow` points at the bank's README instead of repeating the layout, and says to grill or brainstorm a fuzzy ask, not both. `memory` moved the adopt, upgrade and migrate steps to `existing-banks.md` next to it.
+- The session hook cuts item titles at 100 characters, so one long title can't crowd out the rest.
+- ADR 0001's rejected list now covers behaviour evals only; routing evals moved to ADR 0008.
+
+### Removed
+
+- `scripts/sync-vault.sh`, which copied `SKILLS.md` into one personal Obsidian vault layout. Nothing in Gandalf called it. If you used it, copy `SKILLS.md` yourself.
+
+### Fixed
+
+- - ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
+
+### Per-repo refresh
+
+Run `setup-project` again to pick up:
+
+- the `Postmortems: memory-bank/postmortems/` link in the `AGENTS.md` block.
+- the forge guards offer, if you want CODEOWNERS, the ruleset settings or the CI checks.
+
+### Known limits
+
+- Cursor stays silent on the new shell warnings: Cursor turns a warning on a shell command into an ask, which would skip the warn-first phase. Claude Code and Codex show them.
+- The OSV scan in `ci-checks.yml` fails on every known vulnerability in the lockfiles, not only new ones, so an old repo may need an ignore file on day one. Pinned action commits and the gitleaks checksum go stale; update them on purpose.
+- The routing evals haven't run yet: they need an API key or a signed-in Claude Code, and each full run costs a few dollars. Run them once before tagging.
+
+## [0.9.0] - 2026-12-13
+
+"Say done only after the real gates ran" is now checked by the harness in Claude Code, not only asked for. This finishes the list from the Dec 9 review of the "Rethinking Claude Code Best Practices" talk: 0.7.0 shipped the deny list, hook timeouts and the prompt audit; this release adds the done gate, a sandbox profile to pilot, a fresh verifier for review findings, a CI check and a guide to the settings a plugin can't ship.
+
+### Added
+
+- `done-gate` (Claude Code): a hook on three events. When a turn changes files and the gates in `AGENTS.md` haven't passed on the code as it is now, you see which ones didn't run. A gate counts only when the agent ran it from the repo root, in the foreground, on its own or joined with `&&`, and it exited 0. The hook never runs a repo command itself (hooks run outside the sandbox) and writes nothing to the repo; it keeps a small per-session file in Claude Code's plugin data folder. Notes in `memory-bank/` don't count as changes. It ships as a warning, as rule 5 asks of a new rule: `- Done gate: enforce` in `AGENTS.md` sends the agent back to run the gates, once per state of the code, and `- Done gate: off` or `GANDALF_DISABLED=done-gate` turns it off. A repo whose gates line still holds the `<build>` placeholders stays silent.
+- `setup-project` offers a third Claude Code setting, the sandbox, as a pilot: `project-sandbox.json` (sandbox on, strict, GitHub hosts) plus registry hosts per stack from `sandbox-domains.json`. Tests and installs can then write only in the repo and reach only listed hosts, and Claude Code hides `~/.ssh`, `~/.aws` and other credential folders from them.
+- `setup-project` tells you which gates CI doesn't run, and `deploy-check` flags a gate CI skips or a default branch that doesn't require it.
+- `code-review` hands the merged findings and the diff, nothing else, to one fresh subagent to verify and rank, since the session that wrote the code is the likeliest to wave a finding away. The report ends with a review tier (docs only: CI; ordinary code: one person; auth, payments, migrations, infra, CI or rule files: two). It's advice for CODEOWNERS and rulesets to enforce; an agent still never approves or merges (ADR 0001).
+- GUIDE: the done gate, the sandbox, and a new section on what lives in your own settings or GitHub org: the auto mode `environment` snippet for `~/.claude/settings.json`, review tiers, required CI checks, auto-fix and PR Steward, cloud sessions.
+
+### Changed
+
+- `delegate` names models by alias (`haiku`, `sonnet`, `opus`), so it follows each release, and warns that an unnamed subagent in a `fable` session pays Fable prices for typing.
+
+### Per-repo refresh
+
+Run `setup-project` again to pick up:
+
+- the `- Done gate: warn` line in the `AGENTS.md` block. Without it the gate still warns once the gates line has real commands; the line is there so the team can see and change the mode.
+- the sandbox offer, if you want to pilot it. Linux and WSL2 need `bubblewrap` and `socat`; native Windows can't run it.
+
+### Known limits
+
+- Cursor and Codex don't have the done gate yet. Both have stop hooks that send the agent back, but neither was tried on a real session, so there the rule is still a line the agent reads.
+- It tells changed files by size, time and mode, not content, so an edit that restores a file's timestamp isn't seen. It checks that the gates ran, not that they test the change; a gate the repo made always pass still passes.
+- A gate run with extra arguments (`npm test -- one.test.js`), piped (`| tail`) or in the background doesn't count, on purpose: its exit code doesn't say every gate passed.
+- The sandbox is a seatbelt, not a security boundary: Gandalf's hooks and MCP servers run outside it, and `excludedCommands` entries run with your full access.
+## [0.8.2] - 2026-12-13
+
+Follow-ups from the December production-readiness review. `standards-detect` splits a monorepo into the apps and packages it really holds, the shell guard asks before a few more deletes no one can undo, two teammates whose names have no Latin letters no longer share one now file, and a change to the team focus needs a human reviewer. No skill, agent or rule was added. No per-repo refresh: nothing `setup-project` writes has changed.
+
+### Fixed
+
+- `standards-detect`: each `package.json`, `pyproject.toml`, `go.mod`, `composer.json`, `Gemfile`, `pubspec.yaml` or `mix.exs` now starts a unit of its own, so a full-stack repo reads as a Python backend and a React frontend instead of one unit at the root with both stacks (root workspace and tooling files used to pull everything up there). A Maven or Gradle build, a .NET solution, a Cargo workspace and a Swift package still make one unit. A build file in a test or fixture folder, a `package.json` that only marks a folder (`{"type": "module"}`), one beside a .NET project file (an ASP.NET project's asset `package.json`, which used to split that project off its solution) and one in `src/` under a package of the same stack don't start a unit. A unit that holds other units needs ten source files of its own to be reported, so a workspace root's scripts aren't a unit. The report names at most eight units it didn't analyse. On 21 real repos, the full-stack FastAPI template went from one "component UI" unit to a FastAPI backend and a React frontend, nopCommerce and the jasontaylordev Clean Architecture template keep their web project in the solution, and no hexagonal-rules verdict changed.
+- `standards-detect`: a `storage/` folder is skipped only when it is Laravel's (it holds `framework/` or `logs/`), so a Go or Node `storage` package counts as the repository layer. With a `src/` layout, the package under `src/` is the import root, so a Python app's own imports count as its layers.
+- `guard-bash`: `infra-apply` also asks before `pulumi destroy`, `pulumi stack rm`, `cdk destroy`, `cdktf destroy`, `terraform` or `tofu` `state rm`, `state push` and `workspace delete`, and `aws`, `gcloud` or `az` commands that delete, terminate or deregister (`aws s3 rm` and `rb` too). `sql-destructive` also asks before a `DELETE FROM` with no `WHERE` in the same statement. Each is a delete that can't be undone, so they ask now instead of warning first (CLAUDE.md rule 5). `aws s3`'s `--dryrun` passes like `--dry-run`.
+- `memory`: a name with no Latin letters or digits (রুহুল আজম, 王伟) gets its own now file, `now/me-<8 hex>.md`, the same on every machine. Before, every such name became `now/me.md`, so two teammates shared one file. If yours is `now/me.md`, run `now` and move your notes to the file it prints.
+- `floor-guard`: a change to `memory-bank/focus.md` is flagged for a human reviewer like the other rule files, because the session hook reads it into every teammate's session. A person's own now file is not flagged.
+
+### Changed
+
+- CLAUDE.md rule 8: before 1.0, a rename or removal is a minor release whose changelog entry says what to use or re-run instead, as 0.5.0 already did.
+
+## [0.8.1] - 2026-12-13
+
+The README now welcomes people who have never used a plugin or a skill, and Gandalf is ready to be listed in Claude's plugin directory. Nothing an agent does has changed: no skill, agent, rule or hook was touched, so this is a patch release for the Claude manifest's new description and listing fields. No per-repo refresh: nothing `setup-project` writes has changed.
+
+### Added
+
+- Listing details for Claude's plugin directory, which shows plugins in claude.ai, Cowork and Claude Code. The Claude manifest now carries a display name, an icon, and links to the README, the user guide and the issue tracker. The directory builds the listing from them. Claude Code ignores them, so an install from this repo's marketplace doesn't change. A test checks the links and the icon (a square PNG in a size the directory takes), because the directory reads the icon once and a later release can't swap it.
+- The manifest declares that Gandalf reaches no network host (`"network": { "hosts": [] }`), which is what the README has always said. A test now holds the scripts to it: they load only Node's offline modules, and `git` is the only program they start.
+- README: a note for people who add Gandalf from the directory. The directory doesn't bring superpowers along, so they add it there too. Chat on claude.ai loads the skills only; the guards and reviewers need Cowork or Claude Code.
+
+### Changed
+
+- The Claude manifest's description says what Gandalf does in plain words, matching the README's opening line, because the directory shows it as the listing's summary. The Cursor and Codex manifests keep theirs.
+- The hook tests build their stand-in AWS key id at run time, like the other stand-in secrets in that file, so a scanner reading the repo finds nothing shaped like a key.
+- README: the banner and the two diagrams use Markdown image syntax, which the directory's checks ask for. They look the same on GitHub. The "Is it safe to install?" answer now says which scripts run by themselves, which run only when a skill needs them, and that Gandalf sends no data anywhere.
+- README rewritten for someone who has never used a plugin or a skill. It opens with a welcome and four words to know (plugin, skill, guard, memory bank), then says what you get in plain words, and walks through three steps: install, set up your project, just ask. A first task is shown as an example, with `grill`'s questions and how to answer them. The main skills each get a short "closer look", and a Questions section covers cost, safety, removing Gandalf and the common snags. The exact hook rules, the "what works where" table and the repo layout moved into expandable sections. No command, rule or skill changed.
+- README install steps follow each tool's docs as of December 2026. Codex installs from the command line with `codex plugin add`, which its CLI reference now documents (0.2.0 dropped the command because it wasn't documented then); `/plugins` stays as the other route. Cursor is now called Grok Build: the README says so where you install, with the team marketplace's new menu names, and keeps the name Cursor elsewhere. Node.js 18 or newer is listed as something you need, since the guards run on it.
+- The "How it works" diagram shows asking before guessing next to the guards, as the two things that are on in every step. A new quick-start strip shows the three steps.
+
+### Fixed
+
+- `SECURITY.md` still named 0.7.x as the supported line after 0.8.0. It names 0.8.x now, and a test ties that row to the version in `package.json`, so a minor bump can't leave it behind again.
+
+## [0.8.0] - 2026-12-11
+
+Gandalf asks before it guesses, and every question comes with options. Until now the always-on rule let the agent state an assumption and carry on, and `grill` ran only when someone asked for it or an idea was fuzzy. Now grilling is the default: before any task the agent checks that it is sure what the user wants and why, and anything it would have to guess becomes a short round of questions, each with a recommended pick. No skill was added. No per-repo refresh: nothing `setup-project` writes has changed.
+
+### Changed
+
+- `grill` is how Gandalf asks the user anything, not only a pressure test on request. It applies before any task when what the user wants or why isn't certain, during a task when a decision is unclear or an input is needed, and on request as before ("grill me"). Its description, which loads in every session, says so.
+- Every question carries two to four options, the recommended one first with a few words on why. A question about what the user wants or why offers the agent's best readings of it. When several options can apply it is a short checklist. A round is at most four questions, most important first; before, it was the whole frontier at once. The user answers with letters (`1a 2c`), "yes" to take every recommended option, or their own words. Where the tool has its own question prompt with choices, the agent uses it.
+- A recommendation is never acted on without an answer. A pick is a yes for that question; silence or a skipped prompt is not. "Go with your picks" is, and the agent lists the calls it made. With nobody to answer (a headless run, a subagent) it stops and reports the open questions with their options.
+- Always-on rules: "Don't assume silently: state assumptions or ask" becomes "Before any task, be sure what the user wants and why", and anything the agent would have to guess (intent, a decision, an input) goes to `grill`, with options on every question, in any skill.
+- `workflow` runs the same check before it picks a phase. Its checkpoint rule is shorter to stay under the word limit; the Remember row still lists the checkpoints.
+- README and GUIDE describe the new default, how to answer, and what to say when it asks more than you'd like.
+- Tests: the always-on rule and Cursor's generated copy send unclear work to `grill` before any task, with options, in any skill; `grill`'s description and question format keep those promises; `workflow` checks before it picks a phase.
+
+### Known limits
+
+- Being sure what someone wants is a judgement, so no hook can enforce this. It lives in plain words in the always-on rules, the `grill` skill and `workflow`. If an agent still guesses, say "grill me on this first", and run `retro` if it keeps happening.
+- `superpowers:brainstorming` (pinned at v7.0.2) asks its first question about the why with nothing to pick from, on purpose. Gandalf's rule says options there too, and the user's own words always count. If brainstorming still asks without options in your repo, add the rule to the repo's `AGENTS.md`: superpowers puts that above its own skills.
+- The built-in question prompts differ by tool and model, and some sessions have none. The round is then written in the chat in the same format.
+
+## [0.7.2] - 2026-12-09
+
+The guards stop firing on text that is only talked about. A probe of 72 everyday commands found 13 stopped in every tool although nothing destructive would run: a commit message that names `DROP TABLE`, a search for `terraform apply`, a `kubectl apply --dry-run`. Every wrong stop teaches people to switch the guards off, so this is a fix release. No rule was added and none was removed.
+
+### Fixed
+
+- `guard-bash` reads what will run, not what a command only carries. Quoted text and heredocs are skipped when every command in the pipeline only prints, searches or stores them: `echo`, `printf`, `grep`, `rg`, `git commit -m`, `git log --grep`, `git tag -m`, `gh pr create --body`, a test runner's name filter, a heredoc into `cat`. A flag, a file name and a quoted word with no space in it are always read.
+- What still stops, on purpose: text handed to a shell (`bash -c`, `sh <<EOF`, `eval`, `ssh host "..."`, `xargs`), to a database client, or to any command Gandalf doesn't know; a command inside the text (`"$(...)"`, backticks); text saved to a file when anything else on the line could run that file (a shell, a test runner, git with its hooks); a commit message, tag, note, stash or PR body when a later command on the line runs what it is given, because git and gh keep the text and the line could read it back (`git commit -m "..." && git log -1 --format=%B | sh`). When the reader can't be sure (an open quote, a loop, `case`, an `alias`, `eval` or `source` on the line) or fails in any way, the rules read the whole command, as 0.7.1 did.
+- `infra-apply` lets `--dry-run` (alone, `=client`, `=server` or `=true`) and `--help`, `-help`, `-h` through for terraform, tofu, kubectl and helm. `--dry-run=none` and `--dry-run=false` still ask, and so does a real run next to a dry run on the same line.
+- `secret-in-content`, and the memory bank's `check`, which shares its patterns: a private-key header counts only with key material after it, so a sentence or a scanner test that names the header passes. AWS's documented example key ids (ending in `EXAMPLE`) and tokens of one repeated character (`ghp_xxxx...`) pass. A key with material in any wrapping (plain, JSON-escaped, joined in source, indented in YAML, on one line) and any token that looks random are denied as before.
+- `setup-project` step 1 pointed at `decisions.md` and `todo.md`, which 0.5.0 removed. It now says to link a team's own docs from the decision and to-do items that need them.
+
+### Changed
+
+- New file `hooks/scripts/shell-text.js`, the reader `guard-bash` uses. Codex skips a changed hook script until you trust it again, so run `/hooks` after this update.
+- README and GUIDE say what the shell rules read and what passes. `CLAUDE.md` rule 5 and `CONTRIBUTING.md` say what it takes to add a command to the reader's lists.
+- Tests: the 13 false alarms and 13 more forms agents write pass in all three tools; 53 commands that run something keep their stop in all three tools; a reader that fails to load, throws or answers nonsense leaves every rule working; the reader never changes a command's length on 3,000 random inputs and answers in under a second on 100 KB of quotes. The long lists run a few hooks at a time, so the suite takes about four seconds more than before.
+- Checked against 0.7.1 on 3,144 generated commands (20 destructive commands and 4 SQL statements, each wrapped in every way we could think of to run it or only mention it): no stop lost, 377 false alarms gone, 6 stops gained (`echo 'a b'$(git push origin main)'c d'` used to slip through). One guard run takes the same 32 ms.
+
+### Known limits
+
+- Still stops although harmless, left for a later release: a search or test filter behind `sudo`, `npx`, `xargs` or `find -exec`, text inside a loop or after an env prefix (`CI=1 git commit -m "..."`), a note saved to a file on a line that also runs git or a test runner, and a commit message on a line that goes on to run something Gandalf doesn't know (`git commit -m "..." && make deploy`).
+- Not new, and not fixed here: `git clean -f`, `--no-verify`, `rm -rf /` and reading `.env` are not seen inside `bash -c "..."` or `ssh host "..."`, and `kubectl -n prod delete` passes because the flag sits before the verb. A file written in one command and run in the next is not seen, in the shell or with the edit tool.
+- New with this release, and left open: a `--dry-run` that is really another flag's value is taken for a dry run (`helm upgrade rel chart --description --dry-run`). 0.7.1 asked there only because it asked on every dry run.
+
+## [0.7.1] - 2026-12-09
+
+Installs now hold still until a release says otherwise. superpowers is pinned to one reviewed release, and the install commands and team repos follow a `stable` branch that only moves when a release is tagged.
+
+### Per-repo refresh
+
+In each repo that uses Claude Code's auto-install, run `setup-project` again and say yes to auto-install. It adds `"ref": "stable"` to the Gandalf marketplace entry in `.claude/settings.json` and shows the diff first. If you installed Gandalf yourself before this release, you still follow `main`: "Which branch you follow" in the [README](README.md#updating) has the two commands to switch.
+
+### Changed
+
+- superpowers is pinned to `v7.0.2` (commit `22f0b46`) in both marketplace files, by tag and by commit. Before, every install and update took whatever was on its main branch that day, and its session text loads into every session. To move the pin, change `ref` and `sha` in both files after reading the superpowers release notes.
+- The Claude Code and Codex install commands, the Cursor local clone and `project-settings.json` follow the `stable` branch. `main` can hold merged work that isn't released yet without it reaching anyone.
+- README: how to switch an install to `stable`, how to hold a repo on one tag, and the maintainer steps for tagging, moving `stable` and moving the superpowers pin. `CONTRIBUTING.md` and `CLAUDE.md` name the same steps.
+- Tests: both marketplace files pin the same superpowers tag and commit; `project-settings.json` and every README install command name `stable`; the Cursor switch command fetches before it switches.
+
+## [0.7.0] - 2026-12-09
+
+Gandalf's hard rules now have something behind them that doesn't fail open. Until now every "never" lived in hooks that let the call through when they crash or stall. Claude Code checks deny rules before auto mode and before any hook, in every permission mode, so `setup-project` now offers a small deny list as the backstop. Prompted by Anthropic's "Rethinking Claude Code Best Practices" talk and the current Claude Code docs.
+
+### Per-repo refresh
+
+In each repo that uses Claude Code, run `setup-project` again and say yes to the deny list. It merges `permissions.deny` into `.claude/settings.json` and shows the diff first. Deny rules in a committed `.claude/settings.json` apply to everyone on their next session, with no trust step. If a line blocks a file your team needs (a test fixture named `*.pem`, say), delete that line.
+
+### Added
+
+- Deny list for Claude Code (`skills/setup-project/project-permissions.json`), offered by `setup-project` and merged only on a yes. It stops the agent reading `.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.prod`, `.env.staging`, `*.pem`, `*.key`, `id_rsa`, `id_ed25519`, `~/.ssh` and `~/.aws`, with the Read tool, Grep, Glob or `cat`-style commands, and stops plain `git push --force` and `-f`. `.env.example`, `.env.sample` and `.env.template` stay readable; `--force-with-lease` still works. If you later turn on Claude Code's sandbox, these Read rules apply to every shell command at the OS level too, so CLIs that read `~/.aws` need an `excludedCommands` entry.
+- `setup-project` suggests `/doctor prompt-audit` when a repo already has a long `CLAUDE.md` or `AGENTS.md`.
+- `retro` looks for where you were still in the loop: each approval you had to give and each correction you repeated becomes a deny rule, a trusted domain or a CI check. A hook or deny rule that only encodes a preference gets deleted.
+- Tests: every hook entry sets a timeout of 10 s or less; the deny list blocks the secrets and force-push forms it should and none of the files or pushes a team needs; skills, agents and the always-on rules contain no shouted emphasis.
+
+### Changed
+
+- Claude Code hooks now set `"timeout": 10`, like the Cursor and Codex hook files already did. Before, a stalled guard could hang for Claude Code's 600-second default before failing open.
+- In repos with the deny list, reading or editing `.env`, `.env.local` and the other listed files is denied outright in Claude Code instead of asking. The `env-read` and `env-file` guard rules still ask for any other `.env.*` file, and still cover Cursor and Codex.
+- The always-on rules drop two lines current models don't need: "Find facts in the code yourself" and the evidence ranking, which lives in `code-review` and `security-review` where it's used.
+- `CLAUDE.md` and `CONTRIBUTING.md`: run `/doctor prompt-audit` before each release and when the default model changes; word rules plainly and put a rule that can't bend in a hook or deny rule. README, GUIDE and SECURITY name the deny list and the GitHub ruleset as the two controls that hold when a hook fails.
+
+## [0.6.0] - 2026-12-08
+
+Gandalf now reads a codebase's real architecture before holding it to anything, and reviews any stack against one stack-agnostic baseline. An MVC or layered Java app no longer gets hexagonal findings, and a .NET, Kotlin Android, PHP or Go team gets architecture-aware reviews without a stack pack ([ADR 0006](docs/adr/0006-detect-architecture-before-standards.md)).
+
+### Per-repo refresh
+
+In each repo with a `memory-bank/standards.md`, run `standards-detect` once. It shows a short card with the architecture it found and proposes only additions: a `Style:` line, an "Enforced by" line and a "Baseline exceptions" section (both new in `standards-template.md`). Nothing changes until you say save. Repos without a `Style:` line still work: reviews run the detector's one-line summary instead.
+
+### Added
+
+- `standards-detect` skill: reads the code, names its architecture with the evidence and a confidence, lists the standards the repo already has, and drafts `memory-bank/standards.md` to match, plus at most five gaps marked `(suggested - confirm)`. One short card, saved only on a yes, never overwriting.
+- `standards-detect.js`: read-only, no dependencies, no network. Per unit (each stack in the repo): languages, frameworks, folder and file-name roles, which way internal imports point, framework imports in the domain, and ranked styles (small, MVC, layered, ports and adapters, MVVM, feature modules, modular monolith, component UI), flagging a mixed codebase and whether hexagonal rules apply. Also finds docs, agent rule files (`AGENTS.md`, `.cursor/rules/`, Copilot instructions, Kiro steering, Spec Kit constitution), ADRs, lint config, architecture tests (ArchUnit, Konsist, NetArchTest, Deptrac, go-arch-lint, import-linter, dependency-cruiser, Packwerk and more) and CI. `--brief` prints one line per unit for reviews. Checked against eight well-known open-source repos (Spring PetClinic, buckpal, Now in Android, ardalis CleanArchitecture, go-clean-template, bulletproof-react, domain-driven-hexagon, koel), each named correctly in under 0.2 seconds.
+- `architecture-styles.md`: what good looks like in each style, its common drift, and the architecture test that keeps it true per ecosystem; plus DDD, CQRS and events as overlays, and how to handle a codebase moving between styles.
+- `best-practices.md`: about seventy checkable rules for any language (design, clean code, errors, input and data, APIs, security per OWASP Top 10:2025 and ASVS 5.0, tests, observability, performance, concurrency, config, dependencies, docs), each with an ID reviewers cite.
+
+### Changed
+
+- `code-review` takes the style from `standards.md` (or the detector) and holds code to that style's rules, never another's, with the baseline as every axis's floor.
+- The Java pack's hexagonal section applies only to ports-and-adapters code; elsewhere it checks boundaries against the recorded style and never suggests moving to hexagonal. Its data, JPA, transaction, threading and migration checks apply to all Java code.
+- `standards-reviewer` reads the style and the baseline, cites baseline IDs, skips recorded exceptions, and with no style recorded holds new code to the code around it.
+- `setup-project` drafts standards through `standards-detect`; `standards-check` audits against the style and the baseline; `design` and the architect reviewer work within the recorded style.
+- The always-on rules say to follow the code's own architecture, never another.
+
+### Fixed
+
+- Hexagonal rules apply only where ports and adapters lead, or sit in their own modules beside the leading style. An N-tier or MVC app with a `Domain/` folder of entities (nopCommerce, for one) no longer gets them because the ports-and-adapters candidate scored medium.
+- A runner-up style is never rated more confident than the leader; close scores read as medium for both.
+- A JVM, C# or PHP unit's own code is its longest shared package prefix (`org.springframework.samples.petclinic`), not its first two segments, so framework and shared-library imports no longer count as the project's layers. `ApplicationCore` counts as the application layer.
+- `guard-bash`: a long `rm` flag bundle made the root-delete regex backtrack for minutes, so the hook timed out and every shell rule failed open (Cursor and Codex give up after 10 seconds, about 5 KB of command). The check now reads word by word. It also catches `rm -Rf /`, `rm -r -f /`, `rm --recursive`, `~/`, `"$HOME"` and `/*`.
+- `guard-bash`: `no-verify` also blocks `git commit -n`, a `core.hooksPath` override and `HUSKY=0`; `reset-hard` catches `git clean` with `-f` anywhere or `--force`; `gh-remote` catches `gh pr review -a` and merges or approvals sent through `gh api` fields; a push of `@` from main asks like `HEAD`; reading `.env.example` or `.env.template` no longer asks.
+
 ## [0.5.0] - 2026-12-06
 
 A team can now commit the memory bank and merge PRs without conflicts: one file per item, no shared counters, a generated index, and a now file per person ([ADR 0005](docs/adr/0005-memory-bank-one-file-per-item.md)). Also fixes four adopt-flow bugs a field test on a Java repo found.

@@ -21,7 +21,8 @@ It keeps one file per item, so ten people can add work on ten branches and merge
 | `patches/` | One file per hotfix, bug, follow-up or debt. | Anyone, in place |
 | `standards.md` | Coding standards. Reviews check code against this. | By review |
 | `specs/` `design/` `adr/` `plans/` `qa/` | Docs for open work, linked from items. | Anyone |
-| `runbooks/` | Deploy, rollback and operations. Always current. | Anyone |
+| `runbooks/` | One per service: deploy, rollback, health and alerts. Always current. | Anyone |
+| `postmortems/` | One per incident: what happened, why, and the checks that now catch it. Blameless. Never archived. | Anyone |
 | `archive/` | Finished items by month, with the docs only they used. A memory bank another tool kept here before Gandalf sits unchanged in `before-gandalf-<date>/`. | Only the script |
 | `index.md` | Every open item, generated. Not in git. | Nobody |
 | `local/` | Your scratch notes. Not in git. | Only you |
@@ -52,7 +53,7 @@ Links: [spec](../specs/2026-12-02-payment-retry.md)
 ## Keeping it current
 
 - Mark an item `done` when its work is merged, or `dropped` when it won't happen. The `memory` skill's archive step moves it into `archive/YYYY-MM/` after 14 days, with the docs only it used. Links are fixed as files move.
-- Accepted ADRs, `standards.md` and runbooks stay at the top level.
+- Accepted ADRs, `standards.md`, runbooks and postmortems stay at the top level.
 - Committed or kept out of git is the team's choice, recorded as a decision. A committed bank keeps `local/` and `index.md` out of git, and lets one person's now file merge from two branches (`merge=union` in `.gitattributes`).
 - A bank shared by several repos should be its own private git repo, not a bare folder, so it keeps history.
 - Never put secrets, credentials or personal data here. The `memory` skill's check fails on anything that looks like a secret.

@@ -1,6 +1,6 @@
 # Java, Spring Boot and hexagonal checklist
 
-Read by `SKILL.md` next to this file and by the `java-spring-hexagonal-reviewer` agent. Project rules win where they differ. Scale it to the change, and verify each finding before you report it.
+Read by `SKILL.md` next to this file and by the `java-spring-hexagonal-reviewer` agent. Project rules win where they differ. Scale it to the change, and verify each finding before you report it. Section 2 is for hexagonal, clean or onion code only; every other section applies to any Java and Spring Boot code.
 
 ## 1. Intent and design
 
@@ -11,6 +11,8 @@ A clean diff that solves the wrong problem is still wrong.
 - Errors are mapped, not swallowed: no `catch (Exception e)` that logs and carries on. Exceptions map to HTTP status in one place (`@RestControllerAdvice`, `ProblemDetail`).
 
 ## 2. Hexagonal boundaries
+
+Only where the project's recorded style (`Style:` in `memory-bank/standards.md`, or the `standards-detect` script's "hexagonal rules apply") is ports and adapters, and only in those modules. For MVC, layered, feature modules or any other style, skip this section: check boundaries against that style in `../standards-detect/architecture-styles.md` (for a layered Spring app: controller -> service -> repository, no HTTP types in services, entities mapped to DTOs before the API, transactions on the service), and never flag code for not being hexagonal.
 
 Boundaries let you swap a database, client or framework version without touching business rules. They erode one import at a time.
 

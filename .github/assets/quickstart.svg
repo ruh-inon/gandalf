@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 150" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Start in three steps</title>
+  <desc id="d">Step 1, once per computer: install, with as little as one command. Step 2, once per project: set up, it asks before it creates anything. Step 3, every day: just ask, in plain words, and Gandalf picks the steps.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8b949e"/></marker>
+  </defs>
+
+  <!-- step 1 -->
+  <rect x="12" y="12" width="296" height="126" rx="14" fill="#5a4fcf"/>
+  <circle cx="38" cy="40" r="15" fill="#ffffff"/>
+  <text x="38" y="45.5" fill="#5a4fcf" font-size="16" font-weight="700" text-anchor="middle">1</text>
+  <text x="64" y="44.5" fill="#ffffff" fill-opacity="0.82" font-size="11.5" font-weight="700" letter-spacing="1.6">ONCE PER COMPUTER</text>
+  <text x="24" y="92" fill="#ffffff" font-size="27" font-weight="700">Install</text>
+  <text x="24" y="118" fill="#ffffff" fill-opacity="0.92" font-size="14">As little as one command</text>
+  <line x1="311" y1="75" x2="328" y2="75" stroke="#8b949e" stroke-width="2.4" marker-end="url(#arrow)"/>
+
+  <!-- step 2 -->
+  <rect x="332" y="12" width="296" height="126" rx="14" fill="#2f72c6"/>
+  <circle cx="358" cy="40" r="15" fill="#ffffff"/>
+  <text x="358" y="45.5" fill="#2f72c6" font-size="16" font-weight="700" text-anchor="middle">2</text>
+  <text x="384" y="44.5" fill="#ffffff" fill-opacity="0.82" font-size="11.5" font-weight="700" letter-spacing="1.6">ONCE PER PROJECT</text>
+  <text x="344" y="92" fill="#ffffff" font-size="27" font-weight="700">Set up</text>
+  <text x="344" y="118" fill="#ffffff" fill-opacity="0.92" font-size="14">It asks before it creates anything</text>
+  <line x1="631" y1="75" x2="648" y2="75" stroke="#8b949e" stroke-width="2.4" marker-end="url(#arrow)"/>
+
+  <!-- step 3 -->
+  <rect x="652" y="12" width="296" height="126" rx="14" fill="#16879f"/>
+  <circle cx="678" cy="40" r="15" fill="#ffffff"/>
+  <text x="678" y="45.5" fill="#16879f" font-size="16" font-weight="700" text-anchor="middle">3</text>
+  <text x="704" y="44.5" fill="#ffffff" fill-opacity="0.82" font-size="11.5" font-weight="700" letter-spacing="1.6">EVERY DAY</text>
+  <text x="664" y="92" fill="#ffffff" font-size="27" font-weight="700">Just ask</text>
+  <text x="664" y="118" fill="#ffffff" fill-opacity="0.92" font-size="14">Plain words. Gandalf picks the steps.</text>
+</svg>

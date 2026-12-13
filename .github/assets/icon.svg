@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="t d">
+  <title id="t">Gandalf</title>
+  <desc id="d">A grey wizard hat with a glowing star at its tip, in front of a sunrise over dark hills.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141c38"/>
+      <stop offset="0.36" stop-color="#2d3b6b"/>
+      <stop offset="0.6" stop-color="#76698d"/>
+      <stop offset="0.8" stop-color="#e3976b"/>
+      <stop offset="1" stop-color="#f7cd8d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe2a8" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#ffb27a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#ffd58a"/>
+    </radialGradient>
+    <radialGradient id="orb" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffbe8" stop-opacity="1"/>
+      <stop offset="0.35" stop-color="#ffe9a8" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c3c8d1"/>
+      <stop offset="1" stop-color="#7f8591"/>
+    </linearGradient>
+    <linearGradient id="brim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b4bac4"/>
+      <stop offset="1" stop-color="#737986"/>
+    </linearGradient>
+  </defs>
+
+  <!-- sky -->
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <circle cx="130" cy="120" r="5" opacity="0.8"/>
+    <circle cx="560" cy="96" r="4" opacity="0.65"/>
+    <circle cx="760" cy="190" r="3.5" opacity="0.55"/>
+    <circle cx="910" cy="110" r="5" opacity="0.8"/>
+    <circle cx="884" cy="360" r="3.5" opacity="0.5"/>
+    <circle cx="110" cy="400" r="3.5" opacity="0.5"/>
+  </g>
+
+  <!-- sunrise -->
+  <circle cx="512" cy="700" r="780" fill="url(#glow)"/>
+  <circle cx="512" cy="690" r="300" fill="url(#sun)"/>
+
+  <!-- hills -->
+  <path fill="#615c8b" d="M0 842 L96 800 L190 830 L300 782 L400 826 L512 800 L620 832 L730 786 L830 828 L930 796 L1024 824 L1024 1024 L0 1024 Z"/>
+  <path fill="#3b3f6c" d="M0 892 C170 858 330 884 500 874 C680 864 840 892 1024 870 L1024 1024 L0 1024 Z"/>
+  <path fill="#1d2342" d="M0 944 C230 924 430 938 620 932 C800 927 920 938 1024 930 L1024 1024 L0 1024 Z"/>
+
+  <!-- star at the tip -->
+  <circle cx="330" cy="212" r="150" fill="url(#orb)"/>
+  <circle cx="330" cy="212" r="28" fill="#fffbe8"/>
+
+  <!-- hat -->
+  <ellipse cx="512" cy="718" rx="372" ry="76" fill="url(#brim)"/>
+  <path fill="url(#hat)" d="M306 704 C354 570 404 442 434 352 C450 292 414 228 332 212 C434 174 552 220 598 326 C648 448 690 580 722 704 C634 752 394 752 306 704 Z"/>
+  <path fill="#565b68" d="M306 704 C394 752 634 752 722 704 L706 642 C620 684 408 684 327 644 Z"/>
+  <path fill="#ffd58a" d="M470 676 L500 624 L530 676 L500 728 Z" opacity="0.95"/>
+</svg>

@@ -33,6 +33,15 @@ test('every manifest carries the same version', () => {
   for (const [file, v] of Object.entries(found)) assert.strictEqual(v, version, `${file} has ${v}, package.json has ${version}`);
 });
 
+test('SECURITY.md supports the minor line package.json is on', () => {
+  // Only the latest minor gets security fixes, so the table has to move with every minor bump.
+  const [major, minor] = json('package.json').version.split('.');
+  const policy = fs.readFileSync(path.join(ROOT, 'SECURITY.md'), 'utf8');
+  const row = (cells) => new RegExp(`^\\| ${cells.join(' \\| ')} \\|$`, 'm');
+  assert.match(policy, row([`${major}\\.${minor}\\.x`, 'Yes']), `SECURITY.md: the supported row should read "| ${major}.${minor}.x | Yes |"`);
+  assert.match(policy, row([`< ${major}\\.${minor}`, 'No']), `SECURITY.md: the unsupported row should read "| < ${major}.${minor} | No |"`);
+});
+
 test('installing Gandalf pulls in superpowers', () => {
   const market = json('.claude-plugin/marketplace.json').plugins;
   const deps = json('.claude-plugin/plugin.json').dependencies;
@@ -41,6 +50,32 @@ test('installing Gandalf pulls in superpowers', () => {
   for (const d of deps) assert.ok(market.some((p) => p.name === d), `dependency ${d} has no entry in .claude-plugin/marketplace.json`);
   // Codex can't install dependencies, so its marketplace lists superpowers for a one-click install next to Gandalf.
   assert.ok(json('.agents/plugins/marketplace.json').plugins.some((p) => p.name === 'superpowers'), 'Codex marketplace lists superpowers');
+});
+
+test('superpowers is pinned to one reviewed commit in both marketplaces', () => {
+  // Without a pin every install follows obra/superpowers' main branch, and its text is injected into each session.
+  const files = ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json'];
+  const [claude, codex] = files.map((f) => json(f).plugins.find((p) => p.name === 'superpowers').source);
+  for (const [i, source] of [claude, codex].entries()) {
+    assert.match(String(source.sha), /^[0-9a-f]{40}$/, `${files[i]}: "sha" is the full lowercase commit id`);
+    assert.match(String(source.ref), /^v\d+\.\d+\.\d+$/, `${files[i]}: "ref" names the release tag that commit belongs to`);
+  }
+  assert.strictEqual(codex.sha, claude.sha, 'both marketplaces pin the same superpowers commit');
+  assert.strictEqual(codex.ref, claude.ref, 'both marketplaces name the same superpowers tag');
+});
+
+test('team repos and the install commands follow the stable branch', () => {
+  // main can hold merged work that isn't released yet. stable only moves to a tagged release.
+  const source = json('skills/setup-project/project-settings.json').extraKnownMarketplaces.gandalf.source;
+  assert.strictEqual(source.ref, 'stable', 'skills/setup-project/project-settings.json: the marketplace source sets "ref": "stable"');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const installs = [...readme.matchAll(/(?:--marketplace|marketplace add) ruh-inon\/gandalf(@[\w./-]+)?/g)];
+  assert.ok(installs.length >= 4, 'README.md has the Claude Code and Codex install commands');
+  for (const [cmd, ref] of installs) assert.strictEqual(ref, '@stable', `README.md: "${cmd}" should end in @stable`);
+  // A clone made before stable existed has never heard of the branch, so the switch has to fetch first.
+  const cursorSwitch = readme.split('\n').find((line) => line.includes('switch stable'));
+  assert.ok(cursorSwitch, 'README.md says how to move a Cursor local clone to stable');
+  assert.match(cursorSwitch, /\bfetch\b.*\bswitch stable\b/, 'README.md: the Cursor switch runs `fetch` before `switch stable`');
 });
 
 test('Cursor and Codex manifests point at real paths inside the plugin', () => {
@@ -57,6 +92,50 @@ test('Cursor and Codex manifests point at real paths inside the plugin', () => {
   }
   assert.strictEqual(cursor.hooks, './hooks/hooks-cursor.json');
   assert.strictEqual(codex.hooks, './hooks/hooks-codex.json', 'without it Codex would load the Claude hooks.json');
+});
+
+test('the Claude manifest carries what the plugin directory lists', () => {
+  // Claude's plugin directory builds the listing from these fields. Claude Code itself ignores them.
+  const m = json('.claude-plugin/plugin.json');
+  assert.strictEqual(m.displayName, 'Gandalf');
+  for (const k of ['homepage', 'documentationUrl', 'supportUrl']) {
+    assert.match(String(m[k]), /^https:\/\/github\.com\/ruh-inon\/gandalf(?:[/#]|$)/, `plugin.json ${k} is an https link into this repo`);
+  }
+  const doc = String(m.documentationUrl).match(/\/blob\/stable\/(.+)$/);
+  assert.ok(doc && fs.existsSync(path.join(ROOT, doc[1])), 'documentationUrl points at a file that ships on the stable branch');
+  // The directory takes the icon once, on the first save. A later release can't swap it, so it has to be right.
+  assert.match(String(m.icon), /^\.\/(?!.*\.\.)/, 'icon must start with ./ and stay inside the plugin');
+  const png = fs.readFileSync(path.join(ROOT, m.icon));
+  assert.strictEqual(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'icon is a PNG (the directory takes no SVG or WebP)');
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  assert.strictEqual(width, height, 'icon is square');
+  assert.ok(width >= 512 && width <= 2048, `icon is 512 to 2048 px a side, got ${width}`);
+  assert.ok(png.length < 2 * 1024 * 1024, 'icon is under 2 MB');
+});
+
+test("Gandalf's own scripts reach no network host, as the manifest declares", () => {
+  // The README and the directory listing both promise it. The manifest says it with an empty host list.
+  assert.deepStrictEqual(json('.claude-plugin/plugin.json').network, { hosts: [] }, 'plugin.json: "network.hosts" stays empty');
+  const offline = ['fs', 'path', 'os', 'crypto', 'child_process'];
+  const scripts = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      if (e.isDirectory()) walk(path.join(dir, e.name));
+      else if (e.name.endsWith('.js')) scripts.push(path.join(dir, e.name));
+    }
+  };
+  ['hooks', 'scripts', 'skills'].forEach(walk);
+  assert.ok(scripts.length >= 10, 'the hook, skill and build scripts were found');
+  for (const file of scripts) {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const [, mod] of src.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      assert.ok(mod.startsWith('.') || offline.includes(mod.replace(/^node:/, '')), `${file} loads ${mod}, which is not on the offline list`);
+    }
+    assert.doesNotMatch(src, /\bfetch\(|\bimport\(/, `${file} must not fetch, or load code at run time`);
+    for (const [, program] of src.matchAll(/\b(?:execFileSync|execFile|spawnSync|spawn)\(\s*['"]([^'"]+)['"]/g)) {
+      assert.strictEqual(program, 'git', `${file} starts ${program}; git is the only program these scripts start`);
+    }
+  }
 });
 
 test('user-invoked skills are user-invoked in every tool', () => {
@@ -176,4 +255,226 @@ test('GUIDE.md names every skill and every guard rule', () => {
       assert.ok(guide.includes(`\`${id}\``), `GUIDE.md never names the ${id} rule from ${script}`);
     }
   }
+});
+
+test('reviews hold code to its own architecture style, never one it does not use', () => {
+  // ADR 0006: detect the style first; the Java pack's hexagonal section applies only to ports-and-adapters code.
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const review = read('skills/code-review/SKILL.md');
+  for (const ref of ['standards-detect.js --brief', '../standards-detect/architecture-styles.md', '../standards-detect/best-practices.md']) {
+    assert.ok(review.includes(ref), `code-review must use ${ref}`);
+  }
+  assert.match(read('skills/java-spring-hexagonal-review/SKILL.md'), /section 2 applies only to ports-and-adapters code[\s\S]*Never suggest moving to hexagonal/);
+  assert.match(read('skills/java-spring-hexagonal-review/checklist.md'), /## 2\. Hexagonal boundaries\n\nOnly where the project's recorded style/);
+  assert.match(read('agents/java-spring-hexagonal-reviewer.md'), /never flag code for not being hexagonal/);
+  const reviewer = read('agents/standards-reviewer.md');
+  assert.match(reviewer, /`Style:` line/);
+  assert.match(reviewer, /best-practices\.md/);
+  assert.match(reviewer, /Never flag code for not following a style the project doesn't use/);
+  assert.match(read('skills/setup-project/standards-template.md'), /- Style \(what the code does today/);
+  assert.match(read('skills/standards-check/SKILL.md'), /Never audit against a style the code doesn't use/);
+});
+
+test('Gandalf asks before it guesses, and every question carries options', () => {
+  // Being sure what the user wants is a judgement no hook can make, so the always-on rule, the grill skill
+  // and the workflow skill carry it. This keeps the three in step.
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  for (const f of ['hooks/rules.md', 'rules/gandalf.mdc']) {
+    const rule = read(f).split('\n').find((l) => l.includes('gandalf:grill'));
+    assert.ok(rule, `${f}: an always-on rule sends unclear work to gandalf:grill`);
+    assert.match(rule, /Before any task/, `${f}: the rule applies before any task`);
+    assert.match(rule, /options/, `${f}: the rule asks for options on every question`);
+    assert.match(rule, /in any skill/, `${f}: the rule holds inside other skills too`);
+    assert.doesNotMatch(read(f), /state assumptions/, `${f}: stating an assumption and carrying on is not asking`);
+  }
+
+  // The description loads in every session, so it has to say when grill applies.
+  const description = fm(path.join(ROOT, 'skills', 'grill', 'SKILL.md')).description;
+  for (const cue of [/default way to ask/, /before any task/i, /options/, /recommended/]) {
+    assert.match(description, cue, `grill's description should say ${cue}`);
+  }
+
+  const grill = read('skills/grill/SKILL.md');
+  assert.match(grill, /a\) <option> \(recommended\)/, 'the question format lists options and marks the recommended one');
+  assert.match(grill, /Two to four options/, 'a question has two to four options');
+  assert.match(grill, /up to four of them a round/, 'a round stays short');
+  assert.match(grill, /their own words/, 'the user can always answer in their own words');
+  assert.match(grill, /act only on a yes/, 'a recommendation is never acted on without the user');
+  assert.match(grill, /superpowers:brainstorming/, 'the format holds inside superpowers brainstorming too');
+
+  const workflow = read('skills/workflow/SKILL.md');
+  const check = workflow.indexOf('gandalf:grill');
+  assert.ok(check > 0 && check < workflow.indexOf('| Phase |'), 'workflow checks what the user wants, with grill, before it picks a phase');
+});
+
+test('every hook entry sets a short timeout, so a stall fails open in seconds', () => {
+  // Claude Code waits 600 s for a command hook by default; Cursor and Codex have their own defaults.
+  for (const file of ['hooks.json', 'hooks-cursor.json', 'hooks-codex.json']) {
+    const cfg = json(`hooks/${file}`);
+    for (const groups of Object.values(cfg.hooks)) {
+      for (const g of groups) {
+        for (const h of g.hooks || [g]) {
+          assert.ok(Number.isFinite(h.timeout) && h.timeout > 0 && h.timeout <= 10, `${file}: ${h.command} needs "timeout" of 10 s or less`);
+        }
+      }
+    }
+  }
+});
+
+// Claude Code Read rules use gitignore syntax; a leading / anchors at the project root in project settings.
+function readRuleMatches(rule, file) {
+  const m = rule.match(/^Read\(\/(.+)\)$/);
+  if (!m) return false;
+  const re = m[1]
+    .split('**/')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
+    .join('(?:.*/)?');
+  return new RegExp(`^${re}$`).test(file);
+}
+
+// Bash rules: `*` stands for any text, and a trailing " *" (the only wildcard) also matches the bare command.
+function bashRuleMatches(rule, command) {
+  const m = rule.match(/^Bash\((.+)\)$/);
+  if (!m) return false;
+  const body = m[1];
+  const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${body.split('*').map(esc).join('.*')}$`);
+  const bare = body.endsWith(' *') && body.indexOf('*') === body.length - 1 && command === body.slice(0, -2);
+  return bare || re.test(command);
+}
+
+test('the deny list setup-project offers blocks secrets and force-push, and nothing a team needs', () => {
+  const cfg = json('skills/setup-project/project-permissions.json');
+  assert.deepStrictEqual(Object.keys(cfg), ['permissions'], 'the deny list file holds permissions only');
+  assert.deepStrictEqual(Object.keys(cfg.permissions), ['deny'], 'a file merged into every repo must never add allow or ask rules');
+  const deny = cfg.permissions.deny;
+  assert.ok(deny.length <= 20, `keep the enforced set small (has ${deny.length})`);
+  for (const r of deny) assert.match(r, /^(Read\((\/|~\/)|Bash\(git push )/, `unexpected rule shape: ${r}`);
+
+  const reads = deny.filter((r) => r.startsWith('Read(/'));
+  const blocked = (f) => reads.some((r) => readRuleMatches(r, f));
+  for (const f of ['.env', '.env.local', 'apps/web/.env', 'apps/web/.env.development.local', '.env.production', 'certs/server.pem', 'deploy/tls.key', 'id_rsa', 'keys/id_ed25519']) {
+    assert.ok(blocked(f), `${f} should be denied`);
+  }
+  for (const f of ['.env.example', 'apps/api/.env.sample', '.env.template', 'src/env.ts', 'docs/environment.md', 'id_rsa.pub', 'keys.json']) {
+    assert.ok(!blocked(f), `${f} must stay readable`);
+  }
+  for (const home of ['Read(~/.ssh/**)', 'Read(~/.aws/**)']) assert.ok(deny.includes(home), `${home} missing`);
+
+  const bash = deny.filter((r) => r.startsWith('Bash('));
+  const stops = (c) => bash.some((r) => bashRuleMatches(r, c));
+  for (const c of ['git push --force', 'git push --force origin main', 'git push origin main --force', 'git push origin --force main', 'git push -f', 'git push -f origin feat', 'git push origin feat -f']) {
+    assert.ok(stops(c), `should deny: ${c}`);
+  }
+  for (const c of ['git push', 'git push origin feat', 'git push --force-with-lease origin feat', 'git push origin feat --force-with-lease', 'git push --follow-tags']) {
+    assert.ok(!stops(c), `must not deny: ${c}`);
+  }
+});
+
+test('skills, agents and always-on rules are worded plainly, never shouted', () => {
+  // Current models over-apply shouted rules; a rule that can't bend belongs in a hook or deny rule.
+  const files = [path.join(ROOT, 'hooks', 'rules.md')];
+  for (const dir of ['skills', 'agents']) {
+    const walk = (d) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (p.endsWith('.md')) files.push(p);
+      }
+    };
+    walk(path.join(ROOT, dir));
+  }
+  const shout = /\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|ABSOLUTELY|MANDATORY)\b|EXTREMELY[-_ ]IMPORTANT|YOU (MUST|DO NOT|SHOULD)/;
+  for (const f of files) {
+    const hit = fs.readFileSync(f, 'utf8').match(shout);
+    assert.ok(!hit, `${path.relative(ROOT, f)} shouts "${hit && hit[0]}"; say it plainly, or enforce it with a hook or deny rule`);
+  }
+});
+
+test('the sandbox profile setup-project offers is strict and lists only plain hosts', () => {
+  const cfg = json('skills/setup-project/project-sandbox.json');
+  assert.deepStrictEqual(Object.keys(cfg), ['sandbox'], 'the sandbox file holds sandbox settings only');
+  const sb = cfg.sandbox;
+  assert.strictEqual(sb.enabled, true);
+  assert.strictEqual(sb.allowUnsandboxedCommands, false, 'strict: a blocked command cannot quietly rerun outside the sandbox');
+  for (const key of ['excludedCommands', 'autoAllowBashIfSandboxed', 'failIfUnavailable']) {
+    assert.ok(!(key in sb), `${key} is each team's call, not a default`);
+  }
+  assert.ok(!sb.filesystem, 'no extra write paths by default');
+  const host = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  const domains = json('skills/setup-project/sandbox-domains.json');
+  const detected = fs.readFileSync(path.join(ROOT, 'skills/standards-detect/standards-detect.js'), 'utf8');
+  for (const [stack, list] of Object.entries(domains)) {
+    assert.ok(detected.includes(`'${stack}'`), `${stack} is not a stack standards-detect reports`);
+    for (const d of list) assert.match(d, host, `${stack}: ${d}`);
+  }
+  for (const d of sb.network.allowedDomains) {
+    assert.match(d, host, d);
+    assert.ok(!d.startsWith('*.'), `${d}: name the host, a wildcard lets a whole domain in`);
+  }
+});
+
+test('the CI checks setup-project offers pin every action by commit and read nothing they need not', () => {
+  // A tag can be moved to other code; a full sha can't. The file is copied into many repos, so a loose pin spreads.
+  const text = fs.readFileSync(path.join(ROOT, 'skills/setup-project/ci-checks.yml'), 'utf8');
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)(.*)$/gm)];
+  assert.ok(uses.length >= 4, 'the checkout, scan and setup steps are there');
+  for (const [, ref, rest] of uses) {
+    assert.match(ref, /@[0-9a-f]{40}$/, `${ref}: pin to a full commit sha`);
+    assert.match(rest, /#\s*v\d+\.\d+\.\d+/, `${ref}: name the release in a comment`);
+  }
+  assert.match(text, /^permissions:\n {2}contents: read\n/m, 'the workflow reads the repo and nothing more');
+  assert.doesNotMatch(text, /pull_request_target|secrets\.|write-all|: write\b/, 'no write tokens, secrets or pull_request_target');
+  assert.match(text, /SHA256: [0-9a-f]{64}\n/, 'the downloaded scanner is checked against its published checksum');
+  assert.match(text, /sha256sum --check --strict/);
+  for (const job of ['secret-scan', 'dependency-scan', 'floor-guard']) assert.match(text, new RegExp(`^ {2}${job}:$`, 'm'), job);
+  assert.match(text, /floor-guard\.js --base/);
+});
+
+test('routing evals: every model-invoked skill has a case, and every case is well formed', () => {
+  const evalsDir = path.join(ROOT, 'evals');
+  const skills = fs.readdirSync(path.join(ROOT, 'skills'));
+  const invoked = skills.filter((s) => fm(path.join(ROOT, 'skills', s, 'SKILL.md'))['disable-model-invocation'] !== 'true');
+  const PROMPT_KEYS = new Set(['schema_version', 'name', 'description', 'tags', 'plugins', 'runs', 'expected_outcome', 'model', 'max_turns', 'timeout_seconds', 'allowed_tools', 'disallowed_tools', 'append_system_prompt', 'env']);
+  const GRADER_TYPES = new Set(['regex', 'tool_used', 'tool_order', 'file_exists', 'llm', 'baseline']);
+  const keysOf = (text) => [...(text.match(/^---\n([\s\S]*?)\n---/) || ['', ''])[1].matchAll(/^([\w-]+):/gm)].map((m) => m[1]);
+  const covered = new Set();
+  const cases = fs.readdirSync(evalsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== 'results' && e.name !== 'mocks');
+  assert.ok(cases.length >= invoked.length, 'evals/ has fewer cases than skills');
+  for (const c of cases) {
+    const dir = path.join(evalsDir, c.name);
+    const prompt = fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8');
+    for (const k of keysOf(prompt)) assert.ok(PROMPT_KEYS.has(k), `${c.name}: unknown prompt.md key ${k}`);
+    assert.match(prompt, /^tags: \[routing/m, `${c.name}: tag it routing so the workflow runs it`);
+    assert.doesNotMatch(prompt, /gandalf:/, `${c.name}: a prompt names no skill; it's phrased the way a user would type it`);
+    const graders = fs.readdirSync(path.join(dir, 'graders')).filter((f) => f.endsWith('.md'));
+    assert.ok(graders.length > 0, `${c.name}: no grader`);
+    for (const g of graders) {
+      const text = fs.readFileSync(path.join(dir, 'graders', g), 'utf8');
+      const type = (text.match(/^type: (\S+)/m) || [])[1];
+      assert.ok(GRADER_TYPES.has(type), `${c.name}/${g}: unknown grader type ${type}`);
+      assert.notStrictEqual(type, 'llm', `${c.name}/${g}: routing cases use free graders only (ADR 0008)`);
+      const match = (text.match(/^input_match: '(.*)'$/m) || [])[1];
+      if (!match || /^max: 0$/m.test(text)) continue;
+      const names = match.match(/\(\?:gandalf:\)\?(?:\(\?:)?([\w|-]+)\)?"/)[1].split('|');
+      for (const n of names) {
+        assert.ok(invoked.includes(n), `${c.name}: grader names ${n}, which isn't a model-invoked skill`);
+        covered.add(n);
+      }
+    }
+  }
+  for (const s of invoked) assert.ok(covered.has(s), `skill ${s} has no routing case in evals/`);
+  assert.match(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8'), /^evals\/results\/$/m);
+});
+
+test('the evals workflow is manual, read-only, pinned and capped', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/evals.yml'), 'utf8');
+  const on = wf.match(/^on:\n([\s\S]*?)^\S/m)[1];
+  assert.match(on, /^ {2}workflow_dispatch:/m);
+  assert.doesNotMatch(on, /^ {2}(push|pull_request|pull_request_target|schedule):/m, 'evals bill a real key; run them by hand only');
+  assert.match(wf, /^permissions:\n {2}contents: read$/m);
+  for (const [, ref] of wf.matchAll(/uses: \S+@(\S+)/g)) assert.match(ref, /^[0-9a-f]{40}$/, 'pin actions by commit');
+  assert.match(wf, /@anthropic-ai\/claude-code@\d+\.\d+\.\d+\b/, 'pin the Claude Code version');
+  for (const flag of ['--trust-plugin', '--max-cost-usd', '--no-publish', '--model', '--ablation none']) assert.ok(wf.includes(flag), `evals workflow lacks ${flag}`);
+  assert.strictEqual((wf.match(/secrets\./g) || []).length, 1, 'the key reaches one step only');
 });

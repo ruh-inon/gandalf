@@ -1,10 +1,16 @@
 {
   "name": "gandalf",
-  "description": "Engineering workflow for any project: scope, grill, design, ADRs, tickets, security, code review, gap and standards checks, QA, deploy readiness, retros, stakeholder updates. Runs in Claude Code, Cursor and Codex. Built to sit on top of obra/superpowers.",
-  "version": "0.5.0",
-  "author": { "name": "Ruhul" },
+  "displayName": "Gandalf",
+  "description": "Turns your AI coding assistant into a careful teammate: it asks before it guesses, tests before it says done, reviews before you merge, guards risky commands and remembers your project. Built on obra/superpowers.",
+  "version": "0.10.0",
+  "author": { "name": "Ruhul", "url": "https://github.com/ruh-inon" },
+  "homepage": "https://github.com/ruh-inon/gandalf#readme",
   "repository": "https://github.com/ruh-inon/gandalf",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/ruh-inon/gandalf/blob/stable/GUIDE.md",
+  "supportUrl": "https://github.com/ruh-inon/gandalf/issues",
+  "network": { "hosts": [] },
   "keywords": ["workflow", "architecture", "code-review", "security", "qa", "adr"],
   "dependencies": ["superpowers"]
 }
