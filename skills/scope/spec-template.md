@@ -25,6 +25,7 @@ links: []            # tickets, design, ADRs, PRs
 - **NFR-1** Performance: <e.g. p95 < 300 ms at 200 rps>
 - **NFR-2** Security/privacy: <...>
 - **NFR-3** Availability/durability: <...>
+- **SLO** (user-facing services): <what good looks like> for <target, e.g. 99.9%> of <events> over <window, e.g. 28 days>. Measured by <metric or query>.
 
 ## Dependencies, risks, open questions
 | Item | Type | Owner | Status |

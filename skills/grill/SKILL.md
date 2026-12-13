@@ -15,6 +15,7 @@ Grilling is how Gandalf asks the user anything: questions with options and a rec
 - **Before any task.** Can you say, without guessing, what the user actually wants (the result they'd call done) and why (the outcome behind the ask)? If their words, the project and the code make both certain, start. If not, or you have any other question for them, grill first.
 - **During a task.** A decision that isn't clear, or an input only the user has, stops the work for a round. Don't pick for them and carry on.
 - **On request.** "Grill me", or a plan, design or scope to pressure-test: a full grill (step 3).
+- **Grill or brainstorm, not both.** An open idea that needs exploring goes to `superpowers:brainstorming`, asked in this format; a clear ask with gaps gets a grill. Don't run one after the other on the same idea.
 
 ## How
 
