@@ -6,6 +6,10 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+### Changed
+
+- README: the opening speaks to every reader the same way. "New here? Welcome" and the four-word glossary are gone; a short "Why Gandalf" says the problem and the fix, and the text up to Install uses shorter, plainer sentences. The Install section adds a line to paste into your AI tool, which follows the Install section from the released README, shows each command first and waits for a yes.
+
 ## [0.10.0] - 2026-12-13
 
 Gandalf covers more of the people who keep software running, not only the person typing the code. This release builds the remaining moves from the December 2026 vision audit: reviews that size their own risk, a lead's weekly view, postmortems and runbooks, forge guards that make review tiers hold, deeper QA plans, AI-feature threats, warn-first shell rules, and routing evals that check the right skill loads.
