@@ -10,7 +10,7 @@ Goal: standards that describe how this codebase already works, plus the few gaps
 
 ## 1. Gather evidence
 
-From the repo root, run `node <this skill's folder>/standards-detect.js` (`standards-detect.js` sits next to this file; add `--json` for detail). It's read-only. Per unit (each stack in the repo) it prints languages, frameworks, the likely architecture style with its evidence and confidence, whether hexagonal rules apply, and the standards the repo already has: docs, agent rule files, ADRs, lint config, architecture tests, CI. Exit 2 means it couldn't run: say so and map the tree yourself.
+From the repo root, run `node <this skill's folder>/standards-detect.js` (`standards-detect.js` sits next to this file; add `--json` for detail). It's read-only. Per unit (each app, package or solution in the repo) it prints languages, frameworks, the likely architecture style with its evidence and confidence, whether hexagonal rules apply, and the standards the repo already has: docs, agent rule files, ADRs, lint config, architecture tests, CI. Exit 2 means it couldn't run: say so and map the tree yourself.
 
 ## 2. Confirm by reading code
 

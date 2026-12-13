@@ -44,9 +44,10 @@ const LINT_CONFIG = /^(\.eslintrc.*|eslint\.config\.\w+|\.prettierrc.*|\.styleli
 // Config files where a rule can be switched off, a check loosened, or a path excluded.
 const CONFIG_FILE = /^(tsconfig[^/]*\.json|pyproject\.toml|setup\.cfg|tox\.ini|package\.json|(jest|vitest|karma)\.config\.\w+|\.nycrc.*|\.coveragerc|sonar-project\.properties)$/;
 const LOOSENED = /["']\s*(off|warn(ing)?)\s*["']|:\s*0\s*[,}\]]?\s*$|\bdisable\w*|\b(extend-)?ignore\w*|\bexclu(de|des|sions?)\b|\bomit\b|\bper-file-ignores\b|\bignore_errors\s*=\s*true\b|\b(strict\w*|noImplicit\w*|noUnchecked\w*|noUnused\w*)["']?\s*:\s*false\b|\bdisallow_\w+\s*=\s*false\b/i;
-// Files that set the rules for agents, reviews and gates (Claude Ship sends these to a person too).
+// Files that set the rules for agents, reviews and gates (Claude Ship sends these to a person too). The team focus
+// counts: the session hook reads it into every teammate's session. Now files don't: each is one person's own notes.
 // Any change, even a new file, needs a human reviewer.
-const RULES_FILE = /(^|\/)(AGENTS\.md|CLAUDE\.md|CODEOWNERS|\.mcp\.json|\.gitattributes)$|^(docs|memory-bank)\/standards\.md$|^\.(claude|cursor|codex)\/|^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\/|^(azure|bitbucket)-pipelines\.yml$|(^|\/)Jenkinsfile$|^\.pre-commit-config\.yaml$|^\.husky\//;
+const RULES_FILE = /(^|\/)(AGENTS\.md|CLAUDE\.md|CODEOWNERS|\.mcp\.json|\.gitattributes)$|^(docs|memory-bank)\/standards\.md$|^memory-bank\/focus\.md$|^\.(claude|cursor|codex)\/|^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\/|^(azure|bitbucket)-pipelines\.yml$|(^|\/)Jenkinsfile$|^\.pre-commit-config\.yaml$|^\.husky\//;
 const CI_FILE = /^\.github\/workflows\/|^\.gitlab-ci\.yml$|^\.circleci\/|^(azure|bitbucket)-pipelines\.yml$|(^|\/)Jenkinsfile$/;
 // Ways a CI step can fail without failing the build.
 const CI_SILENCERS = [

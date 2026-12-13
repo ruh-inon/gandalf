@@ -155,6 +155,13 @@ test('memory-bank: now gives each person their own file, named without their ema
   assert.strictEqual(run(dir, 'now', '--user', 'Zoë Ödegaard').stdout.trim(), 'memory-bank/now/zoe-odegaard.md');
   assert.match(read(dir, 'memory-bank/now/zoe-odegaard.md'), /^# Now: zoe-odegaard\n/);
   assert.ok(!fs.readdirSync(path.join(dir, 'memory-bank/now')).some((n) => n.includes('@')));
+  // Names with no Latin letters each get their own stable file, never one shared now/me.md.
+  const a = run(dir, 'now', '--user', 'রুহুল আজম').stdout.trim();
+  const b = run(dir, 'now', '--user', '王伟').stdout.trim();
+  assert.match(a, /^memory-bank\/now\/me-[0-9a-f]{8}\.md$/);
+  assert.match(b, /^memory-bank\/now\/me-[0-9a-f]{8}\.md$/);
+  assert.notStrictEqual(a, b);
+  assert.strictEqual(run(dir, 'now', '--user', 'রুহুল আজম').stdout.trim(), a, 'the same name gets the same file next time');
 });
 
 test('memory-bank: two people on two branches add items and notes, and git merges them without a conflict', () => {

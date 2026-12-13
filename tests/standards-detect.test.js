@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const SCRIPT = path.join(__dirname, '..', 'skills', 'standards-detect', 'standards-detect.js');
-const { detect, suffixRole, parseImports } = require(SCRIPT);
+const { detect, format, suffixRole, parseImports } = require(SCRIPT);
 
 const made = [];
 test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
@@ -287,6 +287,95 @@ test('each stack in a repo is its own unit', () => {
   }));
   assert.deepStrictEqual(r.units.map((u) => u.path).sort(), ['api', 'web']);
   assert.strictEqual(r.units.find((u) => u.path === 'api').primary, 'Go');
+});
+
+test("a full-stack repo's backend and frontend are two units, not one at the root with both stacks", () => {
+  const py = (imports) => imports.map((i) => `from ${i} import x`).join('\n') + '\n';
+  const r = detect(repo({
+    // Workspace roots at the top: tooling only, no code of their own beyond a script or two.
+    'package.json': '{"name": "shop", "private": true, "workspaces": ["frontend", "packages/*"]}\n',
+    'pyproject.toml': '[tool.uv.workspace]\nmembers = ["backend"]\n',
+    'scripts/release.py': 'import sys\n',
+    'backend/pyproject.toml': '[project]\nname = "app"\ndependencies = ["fastapi>=0.115"]\n',
+    'backend/app/api/routes/orders.py': py(['app.services.orders']), 'backend/app/api/routes/users.py': py(['app.services.users']),
+    'backend/app/services/orders.py': py(['app.repositories.orders']), 'backend/app/services/users.py': py(['app.repositories.users']),
+    'backend/app/repositories/orders.py': py(['sqlmodel']), 'backend/app/repositories/users.py': py(['sqlmodel']),
+    'frontend/package.json': '{"name": "frontend", "dependencies": {"react": "^19.0.0"}}\n',
+    'frontend/src/components/Button.tsx': '', 'frontend/src/components/Card.tsx': '', 'frontend/src/hooks/useOrders.ts': '',
+    // A marker package.json is not a package, and a fixture's build file is not the repo's.
+    'frontend/src/esm/package.json': '{"type": "module"}\n',
+    'backend/tests/fixtures/legacy/composer.json': '{"require": {"laravel/framework": "^11.0"}}\n',
+  }));
+  assert.deepStrictEqual(r.units.map((u) => u.path).sort(), ['backend', 'frontend']);
+  const backend = r.units.find((u) => u.path === 'backend');
+  const frontend = r.units.find((u) => u.path === 'frontend');
+  assert.deepStrictEqual(backend.frameworks, ['FastAPI']);
+  assert.strictEqual(lead(backend).style, 'layered', JSON.stringify(backend.styles));
+  assert.deepStrictEqual(frontend.frameworks, ['React']);
+  assert.strictEqual(lead(frontend).style, 'component-ui', JSON.stringify(frontend.styles));
+});
+
+test("an ASP.NET project's asset package.json stays in its solution's unit", () => {
+  const cs = (ns) => `namespace ${ns};\n\npublic class X {}\n`;
+  const r = detect(repo({
+    'Shop.sln': 'Microsoft Visual Studio Solution File\n',
+    'src/Shop.Core/Shop.Core.csproj': '<Project Sdk="Microsoft.NET.Sdk"></Project>\n',
+    'src/Shop.Core/Orders/Order.cs': cs('Shop.Core.Orders'), 'src/Shop.Core/Orders/Customer.cs': cs('Shop.Core.Orders'),
+    'src/Shop.Web/Shop.Web.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>\n',
+    'src/Shop.Web/package.json': '{"name": "shop-web-assets", "devDependencies": {"gulp": "^5.0.0"}}\n',
+    'src/Shop.Web/Controllers/OrderController.cs': cs('Shop.Web.Controllers'), 'src/Shop.Web/Controllers/HomeController.cs': cs('Shop.Web.Controllers'),
+    'src/Shop.Web/wwwroot/js/site.js': '',
+  }));
+  assert.deepStrictEqual(r.units.map((u) => u.path), ['.']);
+  assert.strictEqual(r.units[0].sourceFiles, 5);
+  assert.ok(r.units[0].frameworks.includes('ASP.NET Core'));
+});
+
+test('a src/ build file under a package of the same stack is one unit, and src/ imports are its own', () => {
+  const u = detect(repo({
+    'requirements.txt': 'flask==3.0\n',
+    'src/setup.py': 'from setuptools import setup\nsetup(name="allocation")\n',
+    'src/allocation/domain/model.py': 'from dataclasses import dataclass\n',
+    'src/allocation/domain/events.py': 'from dataclasses import dataclass\n',
+    'src/allocation/service_layer/services.py': 'from allocation.domain import model\n',
+    'src/allocation/adapters/repository.py': 'from allocation.domain import model\n',
+    'src/allocation/adapters/orm.py': 'from allocation.domain import model\n',
+    'tests/unit/test_model.py': 'from allocation.domain import model\n',
+  })).units;
+  assert.deepStrictEqual(u.map((x) => x.path), ['.']);
+  assert.strictEqual(u[0].testFiles, 1);
+  assert.ok(lead(u[0]).evidence.some((e) => /imports point inward/.test(e)), lead(u[0]).evidence.join('\n'));
+});
+
+test("a Go storage package is read; Laravel's storage folder is not", () => {
+  const go = (pkg, imports) => `package ${pkg}\n\nimport (\n${imports.map((i) => `\t"${i}"`).join('\n')}\n)\n`;
+  const M = 'github.com/acme/shop/internal';
+  const g = detect(repo({
+    'go.mod': 'module github.com/acme/shop\n',
+    'internal/handler/order.go': go('handler', [`${M}/service`]), 'internal/handler/user.go': go('handler', [`${M}/service`]),
+    'internal/service/order.go': go('service', [`${M}/storage`]), 'internal/service/user.go': go('service', [`${M}/storage`]),
+    'internal/storage/order.go': go('storage', ['database/sql']), 'internal/storage/user.go': go('storage', ['database/sql']),
+  })).units[0];
+  assert.strictEqual(g.sourceFiles, 6);
+  assert.ok(lead(g).evidence.some((e) => /^repository: internal\/storage\//.test(e)), lead(g).evidence.join('\n'));
+  const l = detect(repo({
+    'composer.json': '{"require": {"laravel/framework": "^11.0"}}\n',
+    'app/Http/Controllers/A.php': '<?php\n', 'app/Models/A.php': '<?php\n', 'resources/views/a.blade.php': '',
+    'storage/framework/views/compiled.php': '<?php\n', 'storage/logs/.gitignore': '*\n',
+  })).units[0];
+  assert.strictEqual(l.sourceFiles, 2, 'compiled views in storage/framework are not source');
+});
+
+test('the report names at most eight units it did not analyse', () => {
+  const files = {};
+  for (let i = 1; i <= 16; i++) {
+    files[`packages/p${String(i).padStart(2, '0')}/package.json`] = `{"name": "p${i}"}\n`;
+    for (const f of ['a', 'b', 'c']) files[`packages/p${String(i).padStart(2, '0')}/src/${f}.ts`] = '';
+  }
+  const r = detect(repo(files));
+  assert.strictEqual(r.units.length, 6);
+  assert.strictEqual(r.omittedUnits.length, 10);
+  assert.match(format(r), /Not analysed \(smaller units\): (packages\/p\d+, ){7}packages\/p\d+ and 2 more\n/);
 });
 
 test('lists the standards a repo already has: docs, agent rules, ADRs, lint, architecture tests, CI', () => {
