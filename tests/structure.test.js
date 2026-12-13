@@ -413,3 +413,20 @@ test('the sandbox profile setup-project offers is strict and lists only plain ho
     assert.ok(!d.startsWith('*.'), `${d}: name the host, a wildcard lets a whole domain in`);
   }
 });
+
+test('the CI checks setup-project offers pin every action by commit and read nothing they need not', () => {
+  // A tag can be moved to other code; a full sha can't. The file is copied into many repos, so a loose pin spreads.
+  const text = fs.readFileSync(path.join(ROOT, 'skills/setup-project/ci-checks.yml'), 'utf8');
+  const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)(.*)$/gm)];
+  assert.ok(uses.length >= 4, 'the checkout, scan and setup steps are there');
+  for (const [, ref, rest] of uses) {
+    assert.match(ref, /@[0-9a-f]{40}$/, `${ref}: pin to a full commit sha`);
+    assert.match(rest, /#\s*v\d+\.\d+\.\d+/, `${ref}: name the release in a comment`);
+  }
+  assert.match(text, /^permissions:\n {2}contents: read\n/m, 'the workflow reads the repo and nothing more');
+  assert.doesNotMatch(text, /pull_request_target|secrets\.|write-all|: write\b/, 'no write tokens, secrets or pull_request_target');
+  assert.match(text, /SHA256: [0-9a-f]{64}\n/, 'the downloaded scanner is checked against its published checksum');
+  assert.match(text, /sha256sum --check --strict/);
+  for (const job of ['secret-scan', 'dependency-scan', 'floor-guard']) assert.match(text, new RegExp(`^ {2}${job}:$`, 'm'), job);
+  assert.match(text, /floor-guard\.js --base/);
+});
