@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "gandalf",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
       "source": {
         "source": "local",
