@@ -269,6 +269,7 @@ test('memory-bank: check keeps a committed bank safe to share', () => {
 });
 
 test('memory-bank: check fails a flow preview that reaches the network, and passes one that works offline', () => {
+  // Only files named as previews (<doc>.preview.html) are checked, so a team's other HTML in the bank never starts failing.
   const dir = tmp(false);
   run(dir, 'init', '--git', 'commit', '--today', '2026-12-14');
   const offline = [
@@ -281,21 +282,22 @@ test('memory-bank: check fails a flow preview that reaches the network, and pass
     '</body></html>',
   ].join('\n');
   const remote = {
-    'script.html': '<script src="https://cdn.example.com/lib.js"></script>',
-    'protocol.html': "<link rel=stylesheet href='//fonts.example.com/a.css'>",
-    'unquoted.html': '<img src=https://img.example.com/a.png>',
-    'import.html': '<style>@import "//fonts.example.com/b.css";</style>',
-    'css.html': '<style>.x{background:url(//img.example.com/b.png)}</style>',
-    'link.html': '<a href="https://example.com/docs">docs</a>',
-    'form.html': '<form action="https://api.example.com/signup"></form>',
-    'refresh.html': '<meta http-equiv="refresh" content="0; url=https://example.com/">',
-    'fetch.html': '<script>fetch("/api/orders").then(render)</script>',
-    'socket.html': '<script>const ws = new WebSocket("wss://example.com/live")</script>',
+    'script.preview.html': '<script src="https://cdn.example.com/lib.js"></script>',
+    'protocol.preview.html': "<link rel=stylesheet href='//fonts.example.com/a.css'>",
+    'unquoted.preview.html': '<img src=https://img.example.com/a.png>',
+    'import.preview.html': '<style>@import "//fonts.example.com/b.css";</style>',
+    'css.preview.html': '<style>.x{background:url(//img.example.com/b.png)}</style>',
+    'link.preview.html': '<a href="https://example.com/docs">docs</a>',
+    'form.preview.html': '<form action="https://api.example.com/signup"></form>',
+    'refresh.preview.html': '<meta http-equiv="refresh" content="0; url=https://example.com/">',
+    'fetch.preview.html': '<script>fetch("/api/orders").then(render)</script>',
+    'socket.preview.htm': '<script>const ws = new WebSocket("wss://example.com/live")</script>',
   };
   write(dir, {
     'memory-bank/specs/2026-12-14-signup.md': '# Signup\n\nPreview: [flow](2026-12-14-signup.preview.html)\n',
     'memory-bank/specs/2026-12-14-signup.preview.html': offline,
-    'memory-bank/local/scratch.html': remote['script.html'],
+    'memory-bank/qa/2026-12-01-run-report.html': '<a href="https://ci.example.com/run/1">CI run</a>',
+    'memory-bank/local/scratch.preview.html': remote['script.preview.html'],
   });
   const ok = run(dir, 'check');
   assert.strictEqual(ok.status, 0, ok.out);
@@ -303,9 +305,9 @@ test('memory-bank: check fails a flow preview that reaches the network, and pass
   write(dir, Object.fromEntries(Object.entries(remote).map(([f, html]) => [`memory-bank/design/${f}`, html])));
   const r = run(dir, 'check');
   assert.strictEqual(r.status, 1, r.out);
-  for (const f of Object.keys(remote)) assert.match(r.out, new RegExp(`memory-bank/design/${f.replace('.', '\\.')}: a flow preview should work offline, but it reaches the network`), f);
-  assert.match(r.out, /script\.html: .*reaches the network: src="https:\/\/cdn\.example\.com\/lib\.js"><\/script>\. Inline/);
-  assert.doesNotMatch(r.out, /signup\.preview\.html|local\/scratch/, 'an offline preview passes; local/ is personal');
+  for (const f of Object.keys(remote)) assert.match(r.out, new RegExp(`memory-bank/design/${f.replace(/\./g, '\\.')}: a flow preview should work offline, but it reaches the network`), f);
+  assert.match(r.out, /script\.preview\.html: .*reaches the network: src="https:\/\/cdn\.example\.com\/lib\.js"><\/script>\. Inline/);
+  assert.doesNotMatch(r.out, /signup\.preview\.html|run-report|local\/scratch/, 'an offline preview passes; other HTML is not a preview; local/ is personal');
 });
 
 test('memory-bank: index is generated from the items and never overwrites a file it did not write', () => {
@@ -378,6 +380,7 @@ test('memory-bank: archive moves finished items and their docs by month, and fix
 });
 
 test("memory-bank: archive moves a spec's flow preview with the spec, and nothing else named like it", () => {
+  // Only <spec>.preview.html goes along: a diagram or an API file named after the spec stays where the team put it.
   const dir = tmp();
   run(dir, 'init', '--git', 'commit', '--today', '2026-10-01');
   const spec = '# Signup\nPreview: [flow](2026-10-01-signup.preview.html)\n';
@@ -385,6 +388,7 @@ test("memory-bank: archive moves a spec's flow preview with the spec, and nothin
     'memory-bank/specs/2026-10-01-signup.md': spec,
     'memory-bank/specs/2026-10-01-signup.preview.html': '<p>Step 1 (AC-1)</p>\n',
     'memory-bank/specs/2026-10-01-signup.v2.md': '# Signup, second take\n',
+    'memory-bank/specs/2026-10-01-signup.yaml': 'openapi: 3.1.0\n',
     'memory-bank/todo/2026-10-01-signup.md': item({ title: 'Signup', status: 'done', opened: '2026-10-01', closed: '2026-10-05', owner: '' }, 'Links: [spec](../specs/2026-10-01-signup.md)\n'),
   });
   commit(dir, 'bank');
@@ -394,7 +398,7 @@ test("memory-bank: archive moves a spec's flow preview with the spec, and nothin
   const oct = 'memory-bank/archive/2026-10/specs';
   assert.deepStrictEqual(ls(dir, oct), ['2026-10-01-signup.md', '2026-10-01-signup.preview.html']);
   assert.strictEqual(read(dir, `${oct}/2026-10-01-signup.md`), spec, 'the spec still links the preview next to it');
-  assert.deepStrictEqual(ls(dir, 'memory-bank/specs'), ['2026-10-01-signup.v2.md'], 'another .md is a doc of its own');
+  assert.deepStrictEqual(ls(dir, 'memory-bank/specs'), ['2026-10-01-signup.v2.md', '2026-10-01-signup.yaml'], 'only the preview goes with the spec');
   assert.match(git(dir, 'status', '--porcelain'), /R[ M] memory-bank\/specs\/2026-10-01-signup\.preview\.html -> memory-bank\/archive\/2026-10\/specs\/2026-10-01-signup\.preview\.html/, 'git mv keeps history');
   assert.strictEqual(run(dir, 'check').status, 0, run(dir, 'check').out);
 });
