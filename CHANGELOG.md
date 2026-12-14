@@ -6,13 +6,33 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
+Planning gets a way to walk through a flow before any code exists, and the build now says when it drifts from what was agreed. Both stay small: one offer in `scope`, one rule line in `workflow`, and a guide that loads only after someone says yes.
+
+### Added
+
+- `scope` offers a flow preview when a feature has two or more screens, three or more steps across two or more components, or something with its own states. It asks once, in the round where it shows the spec, and builds the preview only on a yes. A no is written into the spec as `preview: declined`, so nobody asks again. Never for a hotfix, tweak or patch. Screens get one self-contained clickable HTML file next to the spec (`<spec>.preview.html`). Calls, events and states get a Mermaid diagram inside the spec, which GitHub draws. The details are in `skills/scope/flow-preview.md`: sample data uses obvious placeholders, the spec wins when the two disagree, and only a named person's yes approves a preview. The trigger numbers are starting values.
+- The spec template has a `preview:` line: `draft`, `approved by <name> YYYY-MM-DD`, `superseded` or `declined`. Existing specs need no change; a blank line means nobody offered one.
+- `design` gives a flow it finds the same offer. `qa-test-plan` adds a charter that walks the build through an approved preview.
+- `workflow`: when the build contradicts the agreed spec or its approved preview, the agent says where. Small drift: fix the code, or the spec on the user's yes. Big drift: it proposes restarting from the spec on a new branch and keeps the old one. It only comes up on a contradiction, not at every checkpoint.
+- `memory-bank.js check` fails a flow preview (a `*.preview.html` file in `specs/`, `design/`, `adr/`, `plans/` or `qa/`) that loads, links or sends anything over the network: remote scripts, styles, images or links, `fetch`, sockets. Opening a preview can't leak data or run someone else's code. Other HTML in the bank isn't checked, so nothing a team already keeps there starts failing.
+- Two routing cases for walking through a flow: a screen flow, and a backend refund flow that may load `scope` or `design`.
+
 ### Changed
 
+- `memory-bank.js archive` moves a doc's flow preview (`<doc>.preview.html` next to it) along with the doc, so it leaves with its spec when the work ships. Nothing else named like the doc moves with it.
+- `scope`'s description mentions the flow preview, so a request to walk through a flow loads it.
+- ADR 0001's rejected list adds a separate mockup or diagram skill, or a bundled diagram tool.
 - README tightened so each thing is said once. The skill-calling syntax is one table in "Use it" (it was in four places); how Gandalf asks is explained once (it was in five); the floor guard, process sizing, "you don't need skill names" and adopting another tool's notes each have one home, with links from the rest. Terms are consistent: skill, reviewer, guard, memory bank. The "Asks you first" guard column no longer mixes in warnings, "forge guards" is now "GitHub protections", and the troubleshooting table covers an empty `/gandalf` list. No command, rule or skill changed.
-
-### Changed
-
 - README: the opening speaks to every reader the same way. "New here? Welcome" and the four-word glossary are gone; a short "Why Gandalf" says the problem and the fix, and the text up to Install uses shorter, plainer sentences. The Install section adds a line to paste into your AI tool, which follows the Install section from the released README, shows each command first and waits for a yes.
+
+### Known limits
+
+- The trigger numbers are a guess. The two-week pilot, with three features and at least one backend flow among them, should tune them.
+- GitHub shows an HTML preview's source, not the page, so reviewers open it locally.
+- The check reads the file's text, so a URL a script builds while it runs can slip past it. It catches mistakes; it isn't a sandbox.
+- The routing evals, the two new cases included, still haven't run.
 
 ## [0.10.0] - 2026-12-13
 

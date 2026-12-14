@@ -10,7 +10,9 @@
 //   now         print your own now file (now/<you>.md), creating it when missing
 //   index       rebuild memory-bank/index.md from the item files. Generated, and never committed.
 //   archive     move finished items, and the docs only they link to, into archive/YYYY-MM/; links are fixed [--days 14]
-//   check       validate items, now files, links and git setup; fail on secrets, warn on personal data
+//               A doc takes its flow preview (<doc>.preview.html next to it) along.
+//   check       validate items, now files, links and git setup; fail on secrets and on flow previews
+//               (*.preview.html) that reach the network, warn on personal data
 //   adopt       for a memory-bank/ another tool made (Cline style: activeContext.md, progress.md, ...). Alone, it
 //               changes nothing: it prints a short card for the user with its recommendation. Then, with the user's
 //               pick: `adopt switch` moves the other tool's files, unchanged, to archive/before-gandalf-<date>/ and
@@ -193,6 +195,14 @@ function linksIn(text, dir) {
     if (!external(m[1])) out.push(path.resolve(dir, decodeURI(m[1].split('#')[0])));
   }
   return out;
+}
+
+// A spec's or design's flow preview sits next to it as <doc>.preview.html and moves with it. Only that name counts,
+// so an image, an API file or another doc that happens to share the name stays where the team put it.
+const PREVIEW_FILE = /\.preview\.html?$/i;
+function previewsOf(doc) {
+  const base = path.join(path.dirname(doc), path.basename(doc, path.extname(doc)));
+  return [`${base}.preview.html`, `${base}.preview.htm`].filter(isFile);
 }
 
 // ---------- items: one file each, with a short front matter ----------
@@ -615,6 +625,28 @@ function index(root) {
 
 // ---------- check ----------
 
+// A flow preview is an HTML file next to a spec or design (<doc>.preview.html), opened by whoever reviews it. It works offline, so opening
+// it can't leak data or run someone else's code: nothing in it may load, link or send anything over the network.
+// A quote or a scheme must come before `//`, so a JavaScript comment after `=` isn't taken for a URL.
+const REMOTE = '(?:["\']\\s*(?:[a-z][a-z0-9+.-]*:)?|[a-z][a-z0-9+.-]*:)//';
+const PREVIEW_NETWORK = [
+  new RegExp(`\\b(?:src|href|srcset|action|formaction|poster|data|background|ping)\\s*=\\s*${REMOTE}`, 'i'),
+  new RegExp(`(?:\\burl\\(\\s*|@import\\s+)(?:${REMOTE}|//)`, 'i'),
+  /\burl\s*=\s*["']?\s*[a-z][a-z0-9+.-]*:\/\//i,
+  /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\s*\(/,
+];
+function previewProblems(bank, rel) {
+  const out = [];
+  for (const folder of DOC_FOLDERS) {
+    for (const f of files(path.join(bank, folder)).filter((x) => PREVIEW_FILE.test(x))) {
+      const text = readHead(f, 1 << 20);
+      const hit = PREVIEW_NETWORK.map((re) => text.match(re)).find(Boolean);
+      if (hit) out.push(`${rel(f)}: a flow preview should work offline, but it reaches the network: ${oneLine(text.slice(hit.index, hit.index + 60))}. Inline what it loads, or use a placeholder`);
+    }
+  }
+  return out;
+}
+
 let secrets = null;
 function secretScanner() {
   if (secrets === null) {
@@ -679,6 +711,8 @@ function review(root) {
       warnings.push(`.gitattributes doesn't mark ${BANK}/now/*.md merge=union, so one person's now file edited on two branches can conflict; run init to add it`);
     }
   }
+
+  problems.push(...previewProblems(bank, rel));
 
   const scan = secretScanner();
   if (!scan) warnings.push('secret scan skipped: hooks/scripts/secrets.js is missing from this Gandalf install');
@@ -752,7 +786,10 @@ function archive(root, days, today) {
       if (!ARCHIVE_DOCS.includes(folder) || r.split('/').length < 2) continue;
       if (folder === 'adr' && it.kind !== 'decision') continue;
       if (staying.has(target) || moves.has(target) || !isFile(target)) continue;
-      moves.set(target, to(path.join(month, r)));
+      for (const doc of [target, ...previewsOf(target)]) {
+        if (doc !== target && (staying.has(doc) || moves.has(doc))) continue;
+        moves.set(doc, to(path.join(month, toPosix(path.relative(bank, doc)))));
+      }
     }
   }
   // Fix links in every file for where it (and what it points at) will be, then move.
@@ -1214,7 +1251,7 @@ function main(argv) {
 // Shared with memory-bank-upgrade.js and the hooks, which read the bank the same way this script does.
 module.exports = {
   BANK, KINDS, LAYOUT, FOCUS_TEXT,
-  survey, me, parseItem, setField, listItems, newItem, rewriteLinks, liveMd, writeIndex, init,
+  survey, me, parseItem, setField, listItems, newItem, rewriteLinks, liveMd, writeIndex, init, previewsOf,
   trackedFiles, move, fingerprint, archiveDir, present, isFile, readHead, main,
 };
 

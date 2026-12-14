@@ -32,5 +32,6 @@ For a design doc, RFC or ADR someone else wrote: read it with step 1's sources, 
 - Prefer the boring option the team can operate at 2am. New infrastructure needs a reason that survives its run cost.
 - Numbers beat adjectives: latency budgets, throughput, storage growth, cost per month.
 - Show the trade-off honestly; don't stack the deck for the favourite.
+- A flow with two or more screens, three or more steps across two or more components, or its own states gets the same flow preview offer as `gandalf:scope`: ask once, build only on a yes, following `../scope/flow-preview.md`. Skip it when the spec's `preview:` line is already set.
 
 Next: `gandalf:adr` for decisions, `gandalf:security-review` for new trust boundaries, then `superpowers:writing-plans`.

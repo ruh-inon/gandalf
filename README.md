@@ -245,7 +245,7 @@ A skill is a short playbook your assistant follows for one kind of job. Describe
 | Start, and you're not sure how | `gandalf:workflow` | Maps your task to the right steps |
 | Set up a project | `gandalf:setup-project` | The one-time [setup](#set-up-your-project). You start it. |
 | Clear up an unclear request or an open decision | `gandalf:grill` | Questions with options and a recommended pick, then it waits |
-| Agree what "done" means | `gandalf:scope` | A one-page spec: the problem, what counts as done, what's out of scope |
+| Agree what "done" means | `gandalf:scope` | A one-page spec: the problem, what counts as done, what's out of scope. For a flow with several steps, it offers a preview to walk through first. |
 | Make a big design decision | `gandalf:design`, then `gandalf:adr` | Compares two or three options and recommends one, then records the decision. Also reviews someone else's design. |
 | Find what could go wrong | `gandalf:security-review` | Threat-models a design, or audits code for security problems |
 | Plan the work | Say "plan it" | A step-by-step plan the assistant follows. To hand work to people, `gandalf:tickets` writes tickets instead. |

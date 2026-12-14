@@ -4,6 +4,7 @@ status: Draft        # Draft | Agreed | Done
 owner:
 date: YYYY-MM-DD
 links: []            # tickets, design, ADRs, PRs
+preview:             # flow preview: draft | approved by <name> YYYY-MM-DD | superseded | declined
 ---
 
 # <Feature name>
