@@ -90,12 +90,12 @@ Whatever the size, the work gets its own small file in the memory bank. Features
 ### A feature, start to finish
 
 1. **Shape.** Tell it the idea. `grill` asks a few numbered questions at a time, each with options and its recommended pick first. Reply with the letters, "yes" to take its picks, or your own answer. It looks facts up in the code itself, and tells you when what you said doesn't match the code.
-2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do for it.
+2. **Scope.** `scope` writes a one-page spec in `memory-bank/specs/` (the problem, acceptance criteria, and what's out of scope) and adds a to-do for it. When the feature is a flow with several screens or steps, it offers a flow preview: a clickable HTML page for screens, a Mermaid diagram in the spec for calls, events and states. It makes one only if you say yes, and keeps it next to the spec, where QA can test the build against it once someone approves it.
 3. **Design** (big changes only). `design` compares two or three options and recommends one. `adr` records the decision when it's hard to reverse, surprising, and a real trade-off.
 4. **Plan.** `writing-plans` breaks the spec into small tasks for the agent. Handing the work to people? `tickets` writes each ticket as its own to-do in `memory-bank/todo/` instead.
 5. **Build.** The agent works task by task, test first. Once the design is settled, `delegate` hands the mechanical edits to a cheaper model and checks the result.
 6. **Review.** `code-review` checks standards, spec gaps, security and tests in parallel, and runs the floor guard. It reads the standards from the base branch, so a change can't loosen the rules it's judged by, and merges findings the reviewers share. You get a verdict (ready, fix first, or rework) and each finding comes with file:line and a fix.
-7. **QA.** `qa-test-plan` turns the spec into test cases for QA. When a bug comes back, `qa-fix` reproduces it, writes a failing test, fixes it and writes the retest note.
+7. **QA.** `qa-test-plan` turns the spec into test cases for QA, and walks the build through an approved flow preview. When a bug comes back, `qa-fix` reproduces it, writes a failing test, fixes it and writes the retest note.
 8. **Ship.** `deploy-check` gives a go or no-go with evidence: CI, migrations, config, flags, rollout and rollback. It wants a review of the exact commit you deploy. Then finish the branch and open the PR.
 9. **Tell people.** `update` writes a status update for one reader. Say who: `update pm`, or `exec`, `po`, `qa`, `devops`, `ux`, `eng`.
 10. **Remember.** Along the way, `memory` keeps the bank current: each decision, to-do and fix gets its own file, and your now file says what you have in flight.

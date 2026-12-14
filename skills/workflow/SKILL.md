@@ -13,7 +13,7 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 | Phase | When | Skill |
 |---|---|---|
 | Shape | An idea, ask or ticket is fuzzy | `gandalf:grill`; `superpowers:brainstorming` for an open idea. One of the two, not both |
-| Scope | Need a written agreement on what "done" means | `gandalf:scope` (one spec per feature) |
+| Scope | Need a written agreement on what "done" means, or a flow walked through first | `gandalf:scope` (one spec per feature) |
 | Design | Change touches architecture, data, contracts, or is costly to reverse; or someone's design needs a review | `gandalf:design`, then `gandalf:adr` |
 | Threat model | New endpoint, integration, auth path or data flow | `gandalf:security-review` (threat-model mode) |
 | Plan | Spec is agreed, work must be broken down | `superpowers:writing-plans`; for work handed to people, `gandalf:tickets` |
@@ -46,5 +46,5 @@ If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
 - One spec per feature: update the one `gandalf:scope` or `superpowers:brainstorming` wrote; never start a second. A design note only when the change is costly to reverse.
 - At checkpoints, update the bank with `gandalf:memory`.
-- If the build contradicts the agreed spec, say where. Small drift: fix the code, or the spec on the user's yes. Big drift: propose restarting from the spec on a new branch, keeping the old one.
+- If the build contradicts the agreed spec or its approved flow preview, say where. Small drift: fix the code, or the spec on the user's yes. Big drift: propose restarting from the spec on a new branch, keeping the old one.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).

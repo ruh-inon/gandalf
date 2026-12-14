@@ -33,6 +33,7 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 | The gru-minion plugin, or a model-routing skill | DreamRunnerMoshi/gru_minion | Its CLI gives a cheap model an unsandboxed shell and sends code to OpenRouter vendors; its own data shows higher total cost in 2 of 3 model pairs; superpowers already picks a model per task. Its doctrine lives on in `delegate` |
 | A stack pack per language (.NET, Kotlin Android, PHP, Go...) | Considered in ADR 0006 | ADR 0006: detect the code's architecture and use one stack-agnostic baseline instead. A pack still needs a stack the team ships and an owner (ADR 0003) |
 | PR-side agents: auto-fix on push, policy-based auto-approval (Claude Ship, Nov 2026) | Anthropic | They run server-side against GitHub rules; a local plugin can't hold that gate. Approval stays with people. Use Claude Ship itself if a team wants it |
+| A mockup or diagram skill, or a bundled diagram tool such as Archify (Dec 2026) | Flow-preview discussion | A flow preview is an offer inside `scope`, with a guide that loads only on a yes. Mermaid and one plain HTML file need no tool. A team that wants a diagram tool uses it as it is |
 
 ## Consequences
 

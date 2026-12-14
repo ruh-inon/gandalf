@@ -307,6 +307,35 @@ test('Gandalf asks before it guesses, and every question carries options', () =>
   assert.ok(check > 0 && check < workflow.indexOf('| Phase |'), 'workflow checks what the user wants, with grill, before it picks a phase');
 });
 
+test('a flow preview is offered, made only on a yes, and the spec stays the source of truth', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const step = read('skills/scope/SKILL.md').split('\n').find((l) => l.includes('**Offer a flow preview**'));
+  assert.ok(step, 'scope offers a flow preview');
+  assert.match(step, /Build it only on a yes/);
+  assert.match(step, /Never for a hotfix, tweak or patch/);
+  assert.match(step, /set `preview: declined` in the spec and don't offer again/, 'a no is recorded, so it is never asked twice');
+  assert.match(fm(path.join(ROOT, 'skills', 'scope', 'SKILL.md')).description, /flow preview/, "scope's description routes flow walk-throughs");
+  assert.match(read('skills/scope/spec-template.md'), /^preview: +# .*approved by <name> YYYY-MM-DD.*declined/m, 'the spec records the preview state');
+
+  // The details load only on a yes, so they can't grow the always-loaded text; keep them short too.
+  const n = words(path.join(ROOT, 'skills', 'scope', 'flow-preview.md'));
+  assert.ok(n <= 450, `flow-preview.md: keep it under 450 words (has ${n})`);
+  const guide = read('skills/scope/flow-preview.md');
+  for (const [cue, why] of [
+    [/the spec wins/, 'the spec is the source of truth'],
+    [/goes into the spec, as an AC, in the same step/, 'a change found in the preview updates the spec'],
+    [/only after that person says yes to it\. Never approve a preview yourself/, 'only a person approves'],
+    [/obvious placeholders/, "sample data doesn't trip the secret guard"],
+    [/Nothing loads, links or sends over the network/, 'self-contained'],
+    [/\.preview\.html/, 'named after the spec, so archive moves it with the spec'],
+    [/sequenceDiagram[\s\S]*stateDiagram-v2/, 'backend, event and state flows get Mermaid'],
+    [/is a starting point/, 'the trigger numbers are tunable'],
+  ]) assert.match(guide, cue, why);
+
+  assert.ok(read('skills/design/SKILL.md').includes('../scope/flow-preview.md'), 'a flow found in design gets the same offer');
+  assert.match(read('skills/qa-test-plan/SKILL.md'), /walks the build through that preview/, 'QA checks the build against the approved preview');
+});
+
 test('drift comes up only when the build contradicts the agreed spec, and a restart keeps the old branch', () => {
   // Asking "has it drifted?" at every checkpoint would nag, so the rule fires only on a contradiction.
   const rule = fs.readFileSync(path.join(ROOT, 'skills', 'workflow', 'SKILL.md'), 'utf8').split('\n').find((l) => /drift/i.test(l));

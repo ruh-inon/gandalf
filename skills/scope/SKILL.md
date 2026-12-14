@@ -1,6 +1,6 @@
 ---
 name: scope
-description: Write a one-page spec that defines scope - problem, users, acceptance criteria, non-goals, non-functional requirements, risks. Saves to memory-bank/specs/. Use when an ask needs a written agreement on what "done" means before planning or building.
+description: Write a one-page spec that defines scope - problem, users, acceptance criteria, non-goals, non-functional requirements, risks - and offer a flow preview (clickable HTML or Mermaid) for a multi-step flow. Saves to memory-bank/specs/. Use when an ask needs a written agreement on what "done" means, or a flow walked through, before building.
 phase: shape
 ---
 
@@ -21,6 +21,7 @@ Output: `memory-bank/specs/YYYY-MM-DD-<slug>.md` from `spec-template.md` next to
    - Dependencies, risks and open questions, each with an owner.
 4. **Check it.** Every AC is observable and testable. No AC hides two behaviours. No implementation detail unless it is a real constraint.
 5. **Show it** and ask the user to confirm or edit. Status stays `Draft` until they do.
+6. **Offer a flow preview** in that same round when the feature has two or more screens, three or more steps across two or more components, or something with its own states. Never for a hotfix, tweak or patch. Build it only on a yes, following `flow-preview.md` next to this file. On a no, set `preview: declined` in the spec and don't offer again.
 
 ## Rules
 

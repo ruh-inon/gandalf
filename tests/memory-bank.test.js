@@ -268,6 +268,46 @@ test('memory-bank: check keeps a committed bank safe to share', () => {
   assert.strictEqual(run(dir, 'check').status, 0, run(dir, 'check').out);
 });
 
+test('memory-bank: check fails a flow preview that reaches the network, and passes one that works offline', () => {
+  const dir = tmp(false);
+  run(dir, 'init', '--git', 'commit', '--today', '2026-12-14');
+  const offline = [
+    '<!doctype html><html><head><style>body{font:14px sans-serif} .s{background:url(data:image/png;base64,AAAA)}</style></head><body>',
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><rect width="10" height="10"/></svg>',
+    '<a href="#step-2">Next (AC-2)</a> <img src="data:image/png;base64,AAAA" alt="">',
+    '<script>const data = // sample rows, placeholders only',
+    '  [{ email: "ana@example.com", token: "<token>" }];',
+    'const url = "#done";</script>',
+    '</body></html>',
+  ].join('\n');
+  const remote = {
+    'script.html': '<script src="https://cdn.example.com/lib.js"></script>',
+    'protocol.html': "<link rel=stylesheet href='//fonts.example.com/a.css'>",
+    'unquoted.html': '<img src=https://img.example.com/a.png>',
+    'import.html': '<style>@import "//fonts.example.com/b.css";</style>',
+    'css.html': '<style>.x{background:url(//img.example.com/b.png)}</style>',
+    'link.html': '<a href="https://example.com/docs">docs</a>',
+    'form.html': '<form action="https://api.example.com/signup"></form>',
+    'refresh.html': '<meta http-equiv="refresh" content="0; url=https://example.com/">',
+    'fetch.html': '<script>fetch("/api/orders").then(render)</script>',
+    'socket.html': '<script>const ws = new WebSocket("wss://example.com/live")</script>',
+  };
+  write(dir, {
+    'memory-bank/specs/2026-12-14-signup.md': '# Signup\n\nPreview: [flow](2026-12-14-signup.preview.html)\n',
+    'memory-bank/specs/2026-12-14-signup.preview.html': offline,
+    'memory-bank/local/scratch.html': remote['script.html'],
+  });
+  const ok = run(dir, 'check');
+  assert.strictEqual(ok.status, 0, ok.out);
+
+  write(dir, Object.fromEntries(Object.entries(remote).map(([f, html]) => [`memory-bank/design/${f}`, html])));
+  const r = run(dir, 'check');
+  assert.strictEqual(r.status, 1, r.out);
+  for (const f of Object.keys(remote)) assert.match(r.out, new RegExp(`memory-bank/design/${f.replace('.', '\\.')}: a flow preview should work offline, but it reaches the network`), f);
+  assert.match(r.out, /script\.html: .*reaches the network: src="https:\/\/cdn\.example\.com\/lib\.js"><\/script>\. Inline/);
+  assert.doesNotMatch(r.out, /signup\.preview\.html|local\/scratch/, 'an offline preview passes; local/ is personal');
+});
+
 test('memory-bank: index is generated from the items and never overwrites a file it did not write', () => {
   const dir = tmp(false);
   run(dir, 'init', '--git', 'commit', '--today', '2026-12-01');
@@ -335,6 +375,28 @@ test('memory-bank: archive moves finished items and their docs by month, and fix
   assert.match(git(dir, 'status', '--porcelain'), /R[ M] memory-bank\/todo\/2026-10-01-old-feature\.md -> memory-bank\/archive\/2026-10\/todo\/2026-10-01-old-feature\.md/, 'git mv keeps history');
   assert.strictEqual(run(dir, 'check').status, 0, run(dir, 'check').out);
   assert.match(run(dir, 'archive', '--today', '2026-11-29').out, /0 item\(s\) and 0 doc\(s\) to archive/, 'running twice changes nothing');
+});
+
+test("memory-bank: archive moves a spec's flow preview with the spec, and nothing else named like it", () => {
+  const dir = tmp();
+  run(dir, 'init', '--git', 'commit', '--today', '2026-10-01');
+  const spec = '# Signup\nPreview: [flow](2026-10-01-signup.preview.html)\n';
+  write(dir, {
+    'memory-bank/specs/2026-10-01-signup.md': spec,
+    'memory-bank/specs/2026-10-01-signup.preview.html': '<p>Step 1 (AC-1)</p>\n',
+    'memory-bank/specs/2026-10-01-signup.v2.md': '# Signup, second take\n',
+    'memory-bank/todo/2026-10-01-signup.md': item({ title: 'Signup', status: 'done', opened: '2026-10-01', closed: '2026-10-05', owner: '' }, 'Links: [spec](../specs/2026-10-01-signup.md)\n'),
+  });
+  commit(dir, 'bank');
+  const r = run(dir, 'archive', '--today', '2026-11-29');
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /1 item\(s\) and 2 doc\(s\) to archive/);
+  const oct = 'memory-bank/archive/2026-10/specs';
+  assert.deepStrictEqual(ls(dir, oct), ['2026-10-01-signup.md', '2026-10-01-signup.preview.html']);
+  assert.strictEqual(read(dir, `${oct}/2026-10-01-signup.md`), spec, 'the spec still links the preview next to it');
+  assert.deepStrictEqual(ls(dir, 'memory-bank/specs'), ['2026-10-01-signup.v2.md'], 'another .md is a doc of its own');
+  assert.match(git(dir, 'status', '--porcelain'), /R[ M] memory-bank\/specs\/2026-10-01-signup\.preview\.html -> memory-bank\/archive\/2026-10\/specs\/2026-10-01-signup\.preview\.html/, 'git mv keeps history');
+  assert.strictEqual(run(dir, 'check').status, 0, run(dir, 'check').out);
 });
 
 test("memory-bank: archive never rewrites another tool's kept files or the originals it promised to keep", () => {

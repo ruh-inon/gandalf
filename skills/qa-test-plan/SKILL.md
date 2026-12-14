@@ -22,7 +22,7 @@ Output: `memory-bank/qa/<slug>-test-plan.md` from `test-plan-template.md` next t
 5. **Regression areas:** what else touches the changed code, found by searching callers and shared modules.
 6. **Test data and environments** needed, with no real customer data.
 7. **Automation split:** which cases belong in unit, integration or end-to-end tests, and which stay manual.
-8. **Exploratory charters** for what scripted cases miss: "Explore <area> with <resources> to discover <risk>", each time-boxed (60 to 90 minutes), with notes on what was found.
+8. **Exploratory charters** for what scripted cases miss: "Explore <area> with <resources> to discover <risk>", each time-boxed (60 to 90 minutes), with notes on what was found. When the spec's `preview:` line says approved, one charter walks the build through that preview path by path and lists every difference; the spec decides which side is right.
 
 ## Rules
 
