@@ -36,7 +36,7 @@ Names: `gandalf:<skill>` is `/gandalf:<skill>` in Claude Code, `/<skill>` in Cur
 
 ## Where things live in a project
 
-Every skill reads and writes the project's memory bank, `memory-bank/`: one file per item, so a team commits it and merges without conflicts. `../memory/memory-bank-readme.md` lays it out. Read `focus.md` and your `now/` file first; `gandalf:memory` keeps the rest current.
+Every skill reads and writes the project's memory bank, `memory-bank/`, laid out in `../memory/memory-bank-readme.md`. Read `focus.md` and your `now/` file first; `gandalf:memory` keeps the rest current.
 
 If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`) once. Don't create it yourself: the user says yes first, and picks whether it's committed or kept out of git. Until then, hand docs over in the chat.
 
@@ -44,6 +44,7 @@ If `memory-bank/` is missing, offer `gandalf:setup-project` (or `gandalf:memory`
 
 - Read the project's `AGENTS.md` (or `CLAUDE.md`) and `memory-bank/standards.md` before writing code or reviewing.
 - Trace work to a spec, ticket or ADR. If none exists, say so; don't invent IDs.
-- One spec per feature. If `gandalf:scope` or `superpowers:brainstorming` already wrote one, update it in place; never start a second. A design note only when the change is costly to reverse.
+- One spec per feature: update the one `gandalf:scope` or `superpowers:brainstorming` wrote; never start a second. A design note only when the change is costly to reverse.
 - At checkpoints, update the bank with `gandalf:memory`.
+- If the build contradicts the agreed spec, say where. Small drift: fix the code, or the spec on the user's yes. Big drift: propose restarting from the spec on a new branch, keeping the old one.
 - Ask before anything destructive or outward-facing (deploys, data deletes, publishing, messages).

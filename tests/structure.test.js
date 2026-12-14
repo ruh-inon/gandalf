@@ -307,6 +307,15 @@ test('Gandalf asks before it guesses, and every question carries options', () =>
   assert.ok(check > 0 && check < workflow.indexOf('| Phase |'), 'workflow checks what the user wants, with grill, before it picks a phase');
 });
 
+test('drift comes up only when the build contradicts the agreed spec, and a restart keeps the old branch', () => {
+  // Asking "has it drifted?" at every checkpoint would nag, so the rule fires only on a contradiction.
+  const rule = fs.readFileSync(path.join(ROOT, 'skills', 'workflow', 'SKILL.md'), 'utf8').split('\n').find((l) => /drift/i.test(l));
+  assert.ok(rule, 'workflow has a drift rule');
+  assert.match(rule, /^- If the build contradicts the agreed spec/, 'raised on a contradiction, not at every checkpoint');
+  assert.match(rule, /the spec on the user's yes/, "the spec changes only on the user's yes");
+  assert.match(rule, /new branch, keeping the old one/, 'a restart keeps the old branch');
+});
+
 test('every hook entry sets a short timeout, so a stall fails open in seconds', () => {
   // Claude Code waits 600 s for a command hook by default; Cursor and Codex have their own defaults.
   for (const file of ['hooks.json', 'hooks-cursor.json', 'hooks-codex.json']) {
