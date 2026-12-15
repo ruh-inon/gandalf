@@ -457,7 +457,7 @@ Team repos get the same branch from setup, which writes `"ref": "stable"` into `
 
 <br>
 
-Gandalf pins `version` in its manifests, and Claude Code keeps everyone on their cached copy until that string changes. A push without a version bump reaches nobody. Bump all five manifests and `package.json` together (a test checks they match), write the CHANGELOG entry, tag the release `vX.Y.Z`, then move `stable` to it: `git push origin 'vX.Y.Z^{commit}:refs/heads/stable'`. That push is a fast-forward, so it never needs force.
+Gandalf pins `version` in its manifests, and Claude Code keeps everyone on their cached copy until that string changes. A push without a version bump reaches nobody. Bump all five manifests and `package.json` together (a test checks they match), write the CHANGELOG entry, tag the release `vX.Y.Z`, then move `stable` to it: `git push origin 'vX.Y.Z^{commit}:refs/heads/stable'`. That push is a fast-forward, so it never needs force. The tag push publishes the GitHub release with the CHANGELOG entry as its notes, and the `stable` push marks it Latest.
 
 superpowers is pinned to one release in both marketplace files (`ref` for the tag, `sha` for its commit), so an upstream change can't reach your users before you've read it. To move the pin, read the superpowers release notes, change `ref` and `sha` in both files (a test checks they agree) and ship it as a release.
 

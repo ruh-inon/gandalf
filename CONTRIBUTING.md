@@ -57,7 +57,7 @@ codex plugin marketplace add "$PWD"                                        # Cod
 5. Run `npm run check` until it's green, then open the PR and fill in the template.
 6. For a release, after you change a skill's `description`, and whenever the default model changes, run the routing evals: Actions > evals > Run workflow (it needs the `ANTHROPIC_API_KEY` secret and costs a few dollars), or locally `claude plugin eval . --tag routing --ablation none --runs 1` for a quick look. A case passes when its skill loads in two of three runs.
 7. For a release, and whenever the default model changes, run `/doctor prompt-audit` in Claude Code from this repo (`claude --plugin-dir .`). It reports dated wording, dead paths and contradictions in the skills, agents and rules, and only proposes a diff. Fix what holds up in the same release.
-8. To release, tag the merged commit on `main` as `vX.Y.Z`, then move `stable` to that tag with the command in the README's [maintainer note](README.md#updating). Installs and team repos follow `stable`, so nothing reaches them before that push.
+8. To release, tag the merged commit on `main` as `vX.Y.Z`, then move `stable` to that tag with the command in the README's [maintainer note](README.md#updating). Installs and team repos follow `stable`, so nothing reaches them before that push. The tag push publishes the GitHub release from its CHANGELOG entry, and the `stable` push marks it Latest; check the release workflow went green.
 
 Running `floor-guard.js` on this repo flags its own patterns and test fixtures. That's expected; there's no ignore marker on purpose.
 

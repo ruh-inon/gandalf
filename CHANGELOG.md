@@ -6,6 +6,14 @@ A release that changes what `setup-project` writes into your repo has a **Per-re
 
 ## [Unreleased]
 
+### Added
+
+- GitHub releases. Pushing a `vX.Y.Z` tag publishes its release, with the tag's CHANGELOG entry as the notes and a compare link to the version before it (`scripts/release-notes.js`, `.github/workflows/release.yml`). The Latest badge follows `stable`, the branch installs follow: a release tagged before `stable` moves gets the badge when `stable` reaches it. The workflow fails a tag that doesn't match `package.json` or has no CHANGELOG entry, uses only the job token and pins its actions by commit. Run it by hand (Actions > release > Run workflow) to publish any tag that has no release yet; its first run publishes v0.1.0 to v0.11.0.
+
+### Fixed
+
+- The 0.10.0 entry's Fixed line had a stray second bullet.
+
 ## [0.11.0] - 2026-12-14
 
 Planning gets a way to walk through a flow before any code exists, and the build now says when it drifts from what was agreed. Both stay small: one offer in `scope`, one rule line in `workflow`, and a guide that loads only after someone says yes.
@@ -66,7 +74,7 @@ Gandalf covers more of the people who keep software running, not only the person
 
 ### Fixed
 
-- - ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
+- ADR 0001 still promised that Gandalf "stays under 6,000 words and 16 always-on descriptions". The skills were past 6,000 words by the time 0.2.0 reached main and total about 9,600 at 0.8.0, with 18 descriptions loading in every session. Its status line says so now, and that the limits tests hold are the ones per skill and per description in `CLAUDE.md` rule 1. No limit on the total is set or removed here.
 
 ### Per-repo refresh
 

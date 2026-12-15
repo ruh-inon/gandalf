@@ -516,3 +516,18 @@ test('the evals workflow is manual, read-only, pinned and capped', () => {
   for (const flag of ['--trust-plugin', '--max-cost-usd', '--no-publish', '--model', '--ablation none']) assert.ok(wf.includes(flag), `evals workflow lacks ${flag}`);
   assert.strictEqual((wf.match(/secrets\./g) || []).length, 1, 'the key reaches one step only');
 });
+
+test('the release workflow runs only on version tags, stable or by hand, pinned, with no secrets', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+  const on = wf.match(/^on:\n([\s\S]*?)^\S/m)[1];
+  assert.strictEqual(on, "  push:\n    tags: ['v*.*.*']\n    branches: [stable]\n  workflow_dispatch:\n", 'only a maintainer push to a version tag or stable, or a maintainer by hand, publishes');
+  assert.match(wf, /^permissions:\n {2}contents: write\n\S/m, 'it may write releases and nothing else');
+  for (const [, ref] of wf.matchAll(/uses: \S+@(\S+)/g)) assert.match(ref, /^[0-9a-f]{40}$/, 'pin actions by commit');
+  assert.doesNotMatch(wf, /secrets\./, 'the job token is enough');
+  for (const [, run] of wf.matchAll(/^ {8}run: \|\n((?: {10}.*\n?)+)/gm)) {
+    assert.doesNotMatch(run, /\$\{\{/, 'ref names reach the shell through env, never pasted into the script');
+  }
+  assert.match(wf, /node scripts\/release-notes\.js/, 'the notes come from CHANGELOG.md');
+  assert.match(wf, /--latest=false/, 'a new release never takes Latest on its own');
+  assert.match(wf, /--points-at refs\/remotes\/origin\/stable\b[\s\S]*gh release edit "\$latest" --latest/, 'Latest follows stable');
+});

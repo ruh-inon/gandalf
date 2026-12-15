@@ -1,0 +1,58 @@
+name: release
+# Keeps GitHub releases in step with the version tags. Each vX.Y.Z tag without a release gets
+# one, with its CHANGELOG.md entry as the notes. "Latest" follows the stable branch, because
+# that is what installs follow: a tag pushed before stable moves gets its release at once, and
+# the Latest badge when stable reaches it. Run it by hand to fill in any release that is missing.
+on:
+  push:
+    tags: ['v*.*.*']
+    branches: [stable]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Publish missing releases, mark the one on stable Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then
+            manifest=$(node -p 'require("./package.json").version')
+            if [ "$manifest" != "${REF_NAME#v}" ]; then echo "::error::$REF_NAME points at a commit whose package.json says $manifest."; exit 1; fi
+          fi
+          have=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          tags=$(git tag --list 'v*' --sort=v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          for tag in $tags; do
+            if grep -qxF "$tag" <<< "$have"; then continue; fi
+            if ! node scripts/release-notes.js "$tag" > "$RUNNER_TEMP/notes.md"; then
+              if [ "$tag" = "$REF_NAME" ]; then exit 1; fi
+              echo "::warning::$tag has no CHANGELOG.md entry on this commit, so it was skipped."
+              continue
+            fi
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest=false
+            echo "Published $tag." | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          latest=$(git tag --points-at refs/remotes/origin/stable --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          if [ -n "$latest" ] && gh release view "$latest" > /dev/null 2>&1; then
+            gh release edit "$latest" --latest > /dev/null
+            echo "Latest: $latest, the release stable points at." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "stable points at no released version tag, so Latest is unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
