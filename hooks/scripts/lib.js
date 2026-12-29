@@ -3,17 +3,54 @@
 // Every hook fails open: an internal error exits 0 with no output.
 // Each tool's hook file passes --harness <claude|cursor|codex>; env detection is only a fallback.
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
 const HARNESSES = ['claude', 'cursor', 'codex'];
 const NO_ASK =
   " This tool can't pause for a yes, so Gandalf blocked it. Show the user exactly what you want to run or change and let them do it.";
+// Every block ends by closing the detour: a blocked agent tends to retry the same thing in another spelling.
+const SAFER = ' If a safer way named here reaches the goal, use it; otherwise ask the user.';
+const NO_DETOUR = " Don't reword, wrap or split it to get past this check.";
+
+// The session the input belongs to, kept only as a short hash for the usage log.
+let session = '';
 
 function readInput() {
   try {
-    const raw = require('fs').readFileSync(0, 'utf8');
+    const raw = fs.readFileSync(0, 'utf8');
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const input = parsed && typeof parsed === 'object' ? parsed : {};
+    const id = input.session_id || input.conversation_id;
+    if (typeof id === 'string') session = id;
+    return input;
   } catch {
     return {};
+  }
+}
+
+// The opt-in usage log (GANDALF_LOG=1): one JSON line per check in ~/.gandalf/log.jsonl, so a pilot can count what
+// the guards stop and which skills load. It holds rule ids, decisions and times only: never a command, a path, file
+// content or a prompt. It never throws and never uses the network.
+const LOG_LIMIT = 5 * 1024 * 1024;
+const logging = () => /^(?:1|on|true|yes)$/i.test(process.env.GANDALF_LOG || '');
+const logFile = () => path.join(os.homedir(), '.gandalf', 'log.jsonl');
+function record(entry) {
+  try {
+    if (!logging()) return;
+    const file = logFile();
+    const dir = path.dirname(file);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      if (fs.statSync(file).size > LOG_LIMIT) fs.renameSync(file, `${file}.1`);
+    } catch {
+      // no log yet
+    }
+    const s = session ? require('crypto').createHash('sha256').update(session).digest('hex').slice(0, 12) : '';
+    fs.appendFileSync(file, `${JSON.stringify({ t: new Date().toISOString(), ...(s && { session: s }), ...entry })}\n`, { mode: 0o600 });
+  } catch {
+    // logging never gets in the way
   }
 }
 
@@ -118,17 +155,23 @@ const RANK = { deny: 3, ask: 2, warn: 1 };
 // Turn every matched rule into one answer: the strictest decision wins, and its reasons are joined.
 // hits: [{ rule: { id, decision, fallback }, reason }]. kind: 'shell' | 'edit'. Exits when it writes.
 function verdict(h, kind, hits) {
-  if (!hits.length) return;
+  if (!hits.length) {
+    record({ h, kind, decision: 'pass' });
+    return;
+  }
   const resolved = hits.map(({ rule, reason }) => {
     const decision = effective(h, kind, rule.decision, rule.fallback || 'deny');
-    return { decision, reason, fellBack: decision !== rule.decision };
+    return { id: rule.id, decision, reason, fellBack: decision !== rule.decision };
   });
   const top = Math.max(...resolved.map((r) => RANK[r.decision]));
   const chosen = resolved.filter((r) => RANK[r.decision] === top);
   const decision = chosen[0].decision;
+  const fellBack = chosen.some((r) => r.fellBack);
   const reasons = [...new Set(chosen.map((r) => r.reason))].join(' ');
-  const msg = `[gandalf] ${reasons}${decision === 'deny' && chosen.some((r) => r.fellBack) ? NO_ASK : ''}`;
-  if (h === 'cursor' && decision === 'warn' && kind === 'shell') {
+  const msg = `[gandalf] ${reasons}${decision === 'deny' ? `${fellBack ? NO_ASK : SAFER}${NO_DETOUR}` : ''}`;
+  const silent = h === 'cursor' && decision === 'warn' && kind === 'shell';
+  record({ h, kind, decision, rules: [...new Set(resolved.map((r) => r.id))], ...(fellBack && { fellBack }), ...(silent && { silent }) });
+  if (silent) {
     // Cursor enforces ask before shell commands and has no warning that lets one through, so a shell warning
     // would stall the command. Stay silent there instead: a warning must never block.
     return;
@@ -166,5 +209,5 @@ function safe(fn) {
 }
 
 module.exports = {
-  readInput, harness, shellCommand, fileEdits, parsePatch, projectDir, effective, verdict, sessionContext, disabled, safe, write,
+  readInput, harness, shellCommand, fileEdits, parsePatch, projectDir, effective, verdict, sessionContext, disabled, safe, write, record, logging, logFile,
 };

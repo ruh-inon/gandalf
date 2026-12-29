@@ -162,6 +162,11 @@ A new rule warns for one release before it may ask, so a false alarm can't stall
 - deploys and changes to running workloads: `pulumi up`, `cdk deploy`, `kubectl` patch, scale, drain and `rollout restart`, `helm` install and rollback, `gh workflow run` (`deploy-run`)
 - a command that holds what looks like a secret, a heredoc saved to a file included (`secret-in-command`)
 - a shell command that writes to a `.env` file (`env-write`) or to lint config (`lint-config-write`): a redirect, `tee`, `cp`, `mv`, `sed -i` or `dd`
+- throwing away uncommitted changes: `git checkout -- <path>` or `.`, `git checkout -f`, `git restore` without `--staged`, `git switch --discard-changes`, `git stash drop` and `clear` (`discard-changes`)
+- deleting files outside build, cache and temp folders: `rm -r`, `find -delete` or `-exec rm`, and delete calls in a `python -c` or `node -e` one-liner. `rm -rf node_modules dist`, `/tmp/...` and `find . -name '*.pyc' -delete` pass (`delete-files`)
+- running a script straight from the internet: `curl ... | bash`, `bash <(curl ...)`, `sh -c "$(curl ...)"` (`pipe-to-shell`)
+- turning hooks or guards off from the shell: pointing `core.hooksPath` anywhere but `.husky` or `.githooks`, deleting or un-executing a hook in `.git/hooks` or `.husky`, and shell writes to `.claude/settings.json`, `.cursor/hooks.json` or `.codex/` config (`hooks-off`)
+- reading a CLI sign-in file (`~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.docker/config.json`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.gnupg`, gcloud, Azure, AWS, SSH keys, Claude Code's and Codex's sign-ins), or printing a token with `gh auth token` (`credential-read`)
 
 **Talking about a command is fine**
 
@@ -178,11 +183,11 @@ The shell rules read what will run, not what a command only carries.
 - **Cursor** asks before shell commands. It can't pause on edits yet, so `.env` edits and creating the memory bank are blocked, and the other edit checks go through with a note.
 - **Codex** can't pause at all. Risky commands, `.env` edits and creating the memory bank are blocked with a reason. The other edit checks show a warning to you and the agent.
 
-If something is blocked and you really need it, run it yourself.
+If something is blocked and you really need it, run it yourself. A block also tells the agent not to reword, wrap or split the command to get past the check, and to take the safer way the message names or ask you.
 
 The guards are a seatbelt, not a lock. They fail open: if a hook crashes or runs past 10 seconds, the command goes through. Two things hold even then:
 
-- **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh` or `~/.aws`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
+- **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh`, `~/.aws` or the sign-in files other CLIs keep in your home folder (gh, git, Docker, Kubernetes, npm, PyPI, GPG, gcloud, Azure, Claude Code, Codex), print a token with `gh auth token`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
 - **A GitHub ruleset.** Protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
 
 **The sandbox (Claude Code, pilot)**
@@ -215,9 +220,13 @@ The rule "say done only after the real gates ran" is checked, not just asked for
 
 For each finding, fix it or write in the PR why it's needed. Making the bar stricter is never flagged. A project can also copy `floor-guard.js` into its CI.
 
+**The usage log (opt-in)**
+
+Set `GANDALF_LOG=1` in the environment your agent starts from, and every guard check and every Gandalf or superpowers skill load (Claude Code only) adds one line to `~/.gandalf/log.jsonl`: the time, the tool, the rule ids, the decision, and a short hash of the session. Never the command, a path, file content or your prompt. Only you can read it, it rolls over at 5 MB and it never leaves your machine. `retro` reads it with `usage-report.js`: which rules fire, which ones fire on harmless commands, and which skills nobody loads. That's how a pilot finds false alarms and dead skills.
+
 **Turning a guard off**
 
-Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `deploy-run`, `secret-in-command`, `env-write`, `lint-config-write`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`, `done-gate`.
+Turn off single rules with `GANDALF_DISABLED=push-main,env-read`, or all of them with `GANDALF_HOOKS=off`. Only do this for a real reason, and say so in the PR. Rule names: `force-push`, `no-verify`, `reset-hard`, `push-main`, `push-mirror`, `push-delete`, `gh-remote`, `rm-rf-root`, `sql-destructive`, `infra-apply`, `deploy-run`, `secret-in-command`, `env-write`, `lint-config-write`, `discard-changes`, `delete-files`, `pipe-to-shell`, `hooks-off`, `credential-read`, `env-read`, `env-file`, `secret-in-content`, `lint-config`, `weakened-check`, `memory-bank-create`, `memory-bank-keep-both`, `memory-bank-rewrite`, `done-gate`.
 
 ## 5. What it leaves to you
 
