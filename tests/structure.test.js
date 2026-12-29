@@ -381,13 +381,13 @@ function bashRuleMatches(rule, command) {
   return bare || re.test(command);
 }
 
-test('the deny list setup-project offers blocks secrets and force-push, and nothing a team needs', () => {
+test('the deny list setup-project offers blocks secrets, sign-ins and force-push, and nothing a team needs', () => {
   const cfg = json('skills/setup-project/project-permissions.json');
   assert.deepStrictEqual(Object.keys(cfg), ['permissions'], 'the deny list file holds permissions only');
   assert.deepStrictEqual(Object.keys(cfg.permissions), ['deny'], 'a file merged into every repo must never add allow or ask rules');
   const deny = cfg.permissions.deny;
-  assert.ok(deny.length <= 20, `keep the enforced set small (has ${deny.length})`);
-  for (const r of deny) assert.match(r, /^(Read\((\/|~\/)|Bash\(git push )/, `unexpected rule shape: ${r}`);
+  assert.ok(deny.length <= 32, `keep the enforced set small (has ${deny.length})`);
+  for (const r of deny) assert.match(r, /^(Read\((\/|~\/)|Bash\(git push |Bash\(gh auth token \*\)$)/, `unexpected rule shape: ${r}`);
 
   const reads = deny.filter((r) => r.startsWith('Read(/'));
   const blocked = (f) => reads.some((r) => readRuleMatches(r, f));
@@ -397,14 +397,17 @@ test('the deny list setup-project offers blocks secrets and force-push, and noth
   for (const f of ['.env.example', 'apps/api/.env.sample', '.env.template', 'src/env.ts', 'docs/environment.md', 'id_rsa.pub', 'keys.json']) {
     assert.ok(!blocked(f), `${f} must stay readable`);
   }
-  for (const home of ['Read(~/.ssh/**)', 'Read(~/.aws/**)']) assert.ok(deny.includes(home), `${home} missing`);
+  // CLI sign-ins in the home folder (0.12.0): the same paths the credential-read shell rule warns on.
+  const homes = ['~/.ssh/**', '~/.aws/**', '~/.config/gh/**', '~/.git-credentials', '~/.netrc', '~/.docker/config.json', '~/.kube/**', '~/.npmrc', '~/.pypirc', '~/.gnupg/**', '~/.config/gcloud/**', '~/.azure/**', '~/.claude/.credentials.json', '~/.codex/auth.json'];
+  for (const home of homes) assert.ok(deny.includes(`Read(${home})`), `Read(${home}) missing`);
 
   const bash = deny.filter((r) => r.startsWith('Bash('));
   const stops = (c) => bash.some((r) => bashRuleMatches(r, c));
   for (const c of ['git push --force', 'git push --force origin main', 'git push origin main --force', 'git push origin --force main', 'git push -f', 'git push -f origin feat', 'git push origin feat -f']) {
     assert.ok(stops(c), `should deny: ${c}`);
   }
-  for (const c of ['git push', 'git push origin feat', 'git push --force-with-lease origin feat', 'git push origin feat --force-with-lease', 'git push --follow-tags']) {
+  for (const c of ['gh auth token', 'gh auth token --hostname github.com']) assert.ok(stops(c), `should deny: ${c}`);
+  for (const c of ['git push', 'git push origin feat', 'git push --force-with-lease origin feat', 'git push origin feat --force-with-lease', 'git push --follow-tags', 'gh auth status', 'gh auth login']) {
     assert.ok(!stops(c), `must not deny: ${c}`);
   }
 });

@@ -13,12 +13,25 @@
       "Read(/**/id_ed25519)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.kube/**)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
       "Bash(git push --force *)",
       "Bash(git push * --force)",
       "Bash(git push * --force *)",
       "Bash(git push -f *)",
       "Bash(git push * -f)",
-      "Bash(git push * -f *)"
+      "Bash(git push * -f *)",
+      "Bash(gh auth token *)"
     ]
   }
 }
