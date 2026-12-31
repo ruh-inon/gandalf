@@ -6,7 +6,7 @@ phase: design
 
 # Architecture Decision Record
 
-Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this file, plus a decision item that links it (`gandalf:memory`'s `new decision`). If the repo keeps ADRs elsewhere in its own format, write there and link that file from the row.
+Output: `memory-bank/adr/NNNN-<slug>.md` from `adr-template.md` next to this file, plus a decision item that links it (`gandalf:memory`'s `new decision`). If the repo keeps ADRs elsewhere in its own format, write there and link that file from the decision item.
 
 ## Steps
 

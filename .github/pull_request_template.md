@@ -17,4 +17,4 @@
 - [ ] `SKILLS.md` and `rules/gandalf.mdc` regenerated with `npm run index`, not edited by hand
 - [ ] A new hook rule has a test for each tool format, and ships as a warning first
 - [ ] No project names, private paths or secrets added; stack rules only in a stack pack with an owner and tests
-- [ ] README, `GUIDE.md` and the workflow table updated if people call this directly
+- [ ] A new skill is in the workflow table, the README table and skill count, and `GUIDE.md`, with a routing case in `evals/` if the model can load it
