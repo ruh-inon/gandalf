@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 A release that changes what `setup-project` writes into your repo has a **Per-repo refresh** section. Run `setup-project` again in each repo to pick it up.
 
-## [0.12.0] - 2026-12-29
+## [0.12.0] - 2026-12-31
 
 The guards catch more of what goes wrong in real sessions, and a pilot can now count what they do. This release takes the good parts of a December 2026 scan of open-source agent guards (cc-safety-net, destructive_command_guard, claude-guardrails, flow-next, trailofbits' config, superpowers 7.1.0). A probe of 41 risky commands had 23 passing `guard-bash` unseen; all 23 now warn in Claude Code and Codex.
 
@@ -12,10 +12,10 @@ The guards catch more of what goes wrong in real sessions, and a pilot can now c
 
 - `guard-bash` warns, for now, on five more things (CLAUDE.md rule 5). They can become asks in a later minor release:
   - `discard-changes`: `git checkout -- <path>` or `.`, `git checkout -f`, `git restore` that touches the work tree, `git switch --discard-changes` or `-f`, `git stash drop` and `clear`.
-  - `delete-files`: `rm -r` on anything but build, dependency, cache and temp folders (`node_modules`, `dist`, `build`, `target`, `.venv`, `/tmp/...` and the like), `find -delete` or `-exec rm` unless it only removes junk such as `*.pyc`, and delete calls in a `python -c`, `node -e`, `ruby -e` or `perl -e` one-liner.
+  - `delete-files`: `rm -r` on anything but build, dependency, cache and temp folders (`node_modules`, `dist`, `build`, `target`, `.venv`, `/tmp/...` and the like, judged after `..` is resolved), `find -delete` or `-exec rm` unless it only removes junk such as `*.pyc` (with no `-o` or `-not` to widen it), and delete calls in a `python -c`, `node -e` or `-p`, `ruby -e` or `perl -e` one-liner, or in a script fed to one as a heredoc.
   - `pipe-to-shell`: `curl` or `wget` piped into a shell or an interpreter reading stdin, `bash <(curl ...)`, `sh -c "$(curl ...)"`, `eval "$(curl ...)"` and PowerShell's `irm ... | iex`. `| python -m json.tool` and `| jq` pass.
-  - `hooks-off`: `git config core.hooksPath` set anywhere but `.husky` or `.githooks`, deleting, moving or un-executing a hook in `.git/hooks` or `.husky`, and shell writes, deletes or moves of `.claude/settings.json`, `.claude/settings.local.json`, `.cursor/hooks.json` or `.codex/` config.
-  - `credential-read`: reading a CLI sign-in file in the home folder (gh, `.git-credentials`, `.netrc`, Docker, Kubernetes, `.npmrc`, `.pypirc`, GPG, gcloud, Azure, AWS, SSH private keys, Claude Code's `.credentials.json`, Codex's `auth.json`), and `gh auth token` or `gh auth status --show-token`. Public keys, `~/.ssh/config` and `ls` pass.
+  - `hooks-off`: `git config core.hooksPath` set anywhere but `.husky` or `.githooks`, deleting, moving or un-executing a hook in `.git/hooks` or `.husky`, shell writes, deletes or moves of `.claude/settings.json`, `.claude/settings.local.json`, `.cursor/hooks.json` or `.codex/` config, and a commit, push, merge or rebase run with pre-commit's `SKIP=`, `LEFTHOOK=0` or older husky's `HUSKY_SKIP_HOOKS=1`. `HUSKY=0` stays blocked by `no-verify`; these may join it later.
+  - `credential-read`: reading a sign-in file in the home folder (gh, `.git-credentials`, `.netrc`, Docker, Kubernetes, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `.vault-token`, Cargo, RubyGems, Terraform, the 1Password and hub CLIs, GPG, gcloud, Azure, AWS, SSH private keys or the whole `~/.ssh`, Claude Code's `.credentials.json`, Codex's `auth.json`), including as a `curl -d @file` upload, and printing a token: `gh auth token`, `gh auth status --show-token`, `git credential fill`, `gcloud auth print-access-token`, `az account get-access-token`, macOS `security find-generic-password -w`. Public keys, `~/.ssh/config` and `ls` pass.
 - Every block now ends by closing the detour: "Don't reword, wrap or split it to get past this check." A hard block adds "If a safer way named here reaches the goal, use it; otherwise ask the user"; a block that is an ask the tool couldn't show keeps its existing line. Asks and warnings don't carry it.
 - An opt-in usage log. With `GANDALF_LOG=1`, every guard check (passes too) and every Gandalf or superpowers skill load adds one line to `~/.gandalf/log.jsonl`: time, tool, kind, decision, rule ids, whether the decision fell back or stayed silent, and a 12-character hash of the session id. It never holds a command, a path, file content, a prompt or skill arguments. The folder is `0700`, the file `0600`, it rolls over to `log.jsonl.1` past 5 MB, and a log it can't write never changes a decision.
 - `log-skill.js`, a Claude Code `PostToolUse` hook on the `Skill` tool that feeds the log. It prints nothing and does nothing unless `GANDALF_LOG` is on. Other plugins' skills are logged as `other`.
@@ -26,7 +26,8 @@ The guards catch more of what goes wrong in real sessions, and a pilot can now c
 ### Changed
 
 - superpowers is pinned to v7.1.0 (`522986d`) in both marketplace files, up from v7.0.2. Its release notes report Cursor agents no longer committing to `main` (21 of 21 runs before, 0 after) or deleting uncommitted files (24 of 24 before, 0 after). All 12 superpowers skills Gandalf names are still there.
-- The deny list `setup-project` offers (`project-permissions.json`) also blocks reading `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.docker/config.json`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.gnupg`, `~/.config/gcloud`, `~/.azure`, `~/.claude/.credentials.json` and `~/.codex/auth.json`, and running `gh auth token`. 31 rules, up from 18. Claude Code's auto mode now reads `permissions.deny` too (2.1.353).
+- The deny list `setup-project` offers (`project-permissions.json`) also blocks reading `~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.docker/config.json`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.gnupg`, `~/.config/gcloud`, `~/.azure`, `~/.claude/.credentials.json`, `~/.codex/auth.json`, `~/.config/op`, `~/.config/hub`, `~/.pgpass`, `~/.my.cnf`, `~/.vault-token`, `~/.gem/credentials`, `~/.cargo/credentials` and `credentials.toml`, and `~/.terraform.d/credentials.tfrc.json`, and running `gh auth token`. 40 rules, up from 18. Claude Code's auto mode now reads `permissions.deny` too (2.1.353).
+- ADR 0001's rejected list adds what the scan turned down: a whole harness pack such as ECC, Apache Magpie's maintainer skills, a second vendor's model on every PR, a commit gate that runs the tests, cost guards, and background clean-up agents with auto-merge.
 
 ### Fixed
 
@@ -34,7 +35,7 @@ The guards catch more of what goes wrong in real sessions, and a pilot can now c
 
 ### Per-repo refresh
 
-- Run `setup-project` again in each repo that took the deny list, and say yes to it, to pick up the 13 new rules. If a repo's tooling reads one of those files through the agent (rare: CLIs read them themselves), drop that line.
+- Run `setup-project` again in each repo that took the deny list, and say yes to it, to pick up the 22 new rules. If a repo's tooling reads one of those files through the agent (rare: CLIs read them themselves), drop that line.
 - The dependency cooldown is new: say yes to it in repos that want it.
 
 ### Known limits

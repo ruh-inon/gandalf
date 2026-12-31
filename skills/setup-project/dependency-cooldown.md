@@ -17,9 +17,9 @@ A new release of a dependency waits 7 days before installs and update pull reque
 | pnpm | `pnpm-workspace.yaml` | `minimumReleaseAge: 10080` (minutes) | pnpm 10.16; pnpm 11 waits one day by default |
 | Yarn | `.yarnrc.yml` | `npmMinimalAgeGate: 10080` (minutes, as a number: Yarn ignores a string like `"7d"`) | Yarn 4.10 |
 | Bun | `bunfig.toml` | `minimumReleaseAge = 604800` (seconds) under `[install]` | Bun 1.3 |
-| uv | `pyproject.toml` under `[tool.uv]`, or `uv.toml` if the repo has one (uv then ignores `[tool.uv]`) | `exclude-newer = "7 days"` | uv 0.9.17 |
+| uv | `pyproject.toml` under `[tool.uv]`, or at the top of `uv.toml` if the repo has one (uv then ignores `[tool.uv]`) | `exclude-newer = "7 days"` | uv 0.9.17 |
 
-Go modules, Maven, Gradle and NuGet have no client setting for this; there the update bot below is the only wait. Gandalf doesn't write a line for pip or Poetry: add one by hand if the team's version supports it.
+Go modules, Maven, Gradle and NuGet have no client setting for this; there the update bot below is the only wait. Gandalf doesn't write a line for pip (`--uploaded-prior-to`, relative from pip 26.1) or Poetry (`solver.min-release-age`, from 2.4): add one by hand after checking the team's version and the tool's docs.
 
 ## Update bots
 

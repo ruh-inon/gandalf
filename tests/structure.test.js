@@ -386,7 +386,7 @@ test('the deny list setup-project offers blocks secrets, sign-ins and force-push
   assert.deepStrictEqual(Object.keys(cfg), ['permissions'], 'the deny list file holds permissions only');
   assert.deepStrictEqual(Object.keys(cfg.permissions), ['deny'], 'a file merged into every repo must never add allow or ask rules');
   const deny = cfg.permissions.deny;
-  assert.ok(deny.length <= 32, `keep the enforced set small (has ${deny.length})`);
+  assert.ok(deny.length <= 40, `keep the enforced set small (has ${deny.length})`);
   for (const r of deny) assert.match(r, /^(Read\((\/|~\/)|Bash\(git push |Bash\(gh auth token \*\)$)/, `unexpected rule shape: ${r}`);
 
   const reads = deny.filter((r) => r.startsWith('Read(/'));
@@ -398,7 +398,8 @@ test('the deny list setup-project offers blocks secrets, sign-ins and force-push
     assert.ok(!blocked(f), `${f} must stay readable`);
   }
   // CLI sign-ins in the home folder (0.12.0): the same paths the credential-read shell rule warns on.
-  const homes = ['~/.ssh/**', '~/.aws/**', '~/.config/gh/**', '~/.git-credentials', '~/.netrc', '~/.docker/config.json', '~/.kube/**', '~/.npmrc', '~/.pypirc', '~/.gnupg/**', '~/.config/gcloud/**', '~/.azure/**', '~/.claude/.credentials.json', '~/.codex/auth.json'];
+  const homes = ['~/.ssh/**', '~/.aws/**', '~/.config/gh/**', '~/.git-credentials', '~/.netrc', '~/.docker/config.json', '~/.kube/**', '~/.npmrc', '~/.pypirc', '~/.gnupg/**', '~/.config/gcloud/**', '~/.azure/**', '~/.claude/.credentials.json', '~/.codex/auth.json',
+    '~/.config/op/**', '~/.config/hub', '~/.pgpass', '~/.my.cnf', '~/.vault-token', '~/.gem/credentials', '~/.cargo/credentials', '~/.cargo/credentials.toml', '~/.terraform.d/credentials.tfrc.json'];
   for (const home of homes) assert.ok(deny.includes(`Read(${home})`), `Read(${home}) missing`);
 
   const bash = deny.filter((r) => r.startsWith('Bash('));

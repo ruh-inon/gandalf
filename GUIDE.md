@@ -163,10 +163,10 @@ A new rule warns for one release before it may ask, so a false alarm can't stall
 - a command that holds what looks like a secret, a heredoc saved to a file included (`secret-in-command`)
 - a shell command that writes to a `.env` file (`env-write`) or to lint config (`lint-config-write`): a redirect, `tee`, `cp`, `mv`, `sed -i` or `dd`
 - throwing away uncommitted changes: `git checkout -- <path>` or `.`, `git checkout -f`, `git restore` without `--staged`, `git switch --discard-changes`, `git stash drop` and `clear` (`discard-changes`)
-- deleting files outside build, cache and temp folders: `rm -r`, `find -delete` or `-exec rm`, and delete calls in a `python -c` or `node -e` one-liner. `rm -rf node_modules dist`, `/tmp/...` and `find . -name '*.pyc' -delete` pass (`delete-files`)
+- deleting files outside build, cache and temp folders: `rm -r`, `find -delete` or `-exec rm`, and delete calls in a `python -c` or `node -e` one-liner or a script fed to one as a heredoc. `rm -rf node_modules dist`, `/tmp/...` and `find . -name '*.pyc' -delete` pass (`delete-files`)
 - running a script straight from the internet: `curl ... | bash`, `bash <(curl ...)`, `sh -c "$(curl ...)"` (`pipe-to-shell`)
-- turning hooks or guards off from the shell: pointing `core.hooksPath` anywhere but `.husky` or `.githooks`, deleting or un-executing a hook in `.git/hooks` or `.husky`, and shell writes to `.claude/settings.json`, `.cursor/hooks.json` or `.codex/` config (`hooks-off`)
-- reading a CLI sign-in file (`~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.docker/config.json`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.gnupg`, gcloud, Azure, AWS, SSH keys, Claude Code's and Codex's sign-ins), or printing a token with `gh auth token` (`credential-read`)
+- turning hooks or guards off from the shell: pointing `core.hooksPath` anywhere but `.husky` or `.githooks`, deleting or un-executing a hook in `.git/hooks` or `.husky`, shell writes to `.claude/settings.json`, `.cursor/hooks.json` or `.codex/` config, and a commit or push with `SKIP=`, `LEFTHOOK=0` or `HUSKY_SKIP_HOOKS=1` (`HUSKY=0` is blocked with `--no-verify`) (`hooks-off`)
+- reading a sign-in file in your home folder (`~/.config/gh`, `~/.git-credentials`, `~/.netrc`, `~/.docker/config.json`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.pgpass`, `~/.my.cnf`, `~/.vault-token`, the Cargo, RubyGems, Terraform and 1Password CLI sign-ins, `~/.gnupg`, gcloud, Azure, AWS, SSH keys, Claude Code's and Codex's sign-ins), or printing a token with `gh auth token`, `git credential fill`, `gcloud auth print-access-token`, `az account get-access-token` or `security find-generic-password -w` (`credential-read`)
 
 **Talking about a command is fine**
 
@@ -187,7 +187,7 @@ If something is blocked and you really need it, run it yourself. A block also te
 
 The guards are a seatbelt, not a lock. They fail open: if a hook crashes or runs past 10 seconds, the command goes through. Two things hold even then:
 
-- **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh`, `~/.aws` or the sign-in files other CLIs keep in your home folder (gh, git, Docker, Kubernetes, npm, PyPI, GPG, gcloud, Azure, Claude Code, Codex), print a token with `gh auth token`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
+- **The deny list (Claude Code).** `setup-project` offers to add it to the repo's `.claude/settings.json`. Claude Code checks it before auto mode and before any hook, in every permission mode, so the agent can't read `.env`, `.env.local`, private keys, `~/.ssh`, `~/.aws` or the sign-in files other CLIs keep in your home folder (gh, git, Docker, Kubernetes, npm, PyPI, Cargo, RubyGems, Postgres, MySQL, Vault, Terraform, 1Password, GPG, gcloud, Azure, Claude Code, Codex), print a token with `gh auth token`, or force-push. `.env.example` stays readable. It can't stop a script that opens a file itself; for that, turn on Claude Code's sandbox.
 - **A GitHub ruleset.** Protect `main` with a ruleset that requires a PR and blocks force-pushes and deletion. That holds whatever tool or agent sends the push.
 
 **The sandbox (Claude Code, pilot)**
