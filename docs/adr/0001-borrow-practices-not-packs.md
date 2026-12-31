@@ -34,6 +34,12 @@ We will keep Gandalf's shape (a lean router on top of superpowers) and adopt the
 | A stack pack per language (.NET, Kotlin Android, PHP, Go...) | Considered in ADR 0006 | ADR 0006: detect the code's architecture and use one stack-agnostic baseline instead. A pack still needs a stack the team ships and an owner (ADR 0003) |
 | PR-side agents: auto-fix on push, policy-based auto-approval (Claude Ship, Nov 2026) | Anthropic | They run server-side against GitHub rules; a local plugin can't hold that gate. Approval stays with people. Use Claude Ship itself if a team wants it |
 | A mockup or diagram skill, or a bundled diagram tool such as Archify (Dec 2026) | Flow-preview discussion | A flow preview is an offer inside `scope`, with a guide that loads only on a yes. Mermaid and one plain HTML file need no tool. A team that wants a diagram tool uses it as it is |
+| A whole harness pack such as ECC (Dec 2026) | Harness scan | 329 skills, 72 agents and its own router: the opposite of lean, and it overlaps superpowers. 0.12.0 borrowed single guard rules from the scan instead |
+| Maintainer skills for triage, release votes and newcomer replies | Apache Magpie | Its principles match Gandalf's (people approve every change, drafts not posts, sandbox on), and triage is already rejected above. Use Magpie as it is for an open-source queue |
+| A second vendor's model reviewing every PR | claude-guardrails | `code-review` already offers it on high-tier changes, with the user's OK. As a gate on every PR, the evidence is 24 bugs, and every diff goes to a second vendor |
+| Blocking each commit until a fresh passing test run | claude-guardrails | The hook would have to run tests, and Gandalf's hooks never run repo commands because they run outside the sandbox. The done gate ties evidence to the tree instead |
+| Cost guards: sleep polling, subagents on the priciest model, oversized subagent context | claude-guardrails | Claude Code only, and no cost failure seen in a Gandalf session yet. Revisit if the usage log or the pilot shows one |
+| Background clean-up agents and auto-merge | OpenAI harness engineering | Needs scheduled cloud runs and auto-merge, and approval stays with people |
 
 ## Consequences
 

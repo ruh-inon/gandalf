@@ -15,6 +15,8 @@ Adapted from mattpocock/skills `retro` and cursor/plugins pstack `correct` (both
 
 Read the session the user names (default: this one), then recent commits, reverts, review comments and the user's corrections. Note each mistake and where it happened. Don't guess at sessions you can't read.
 
+If the usage log is on (`GANDALF_LOG=1`), run `node usage-report.js --since 14` next to this file. A rule that keeps firing on harmless commands is a false alarm to fix; a skill that never loads is a candidate to cut.
+
 ## 2. Group into classes
 
 A class is one kind of mistake: "called the database from a controller", "edited generated code", "took 20 tool calls to find the config". It counts once it has happened twice, or once if it was costly (data, security, a broken main).

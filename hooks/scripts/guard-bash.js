@@ -44,6 +44,12 @@ const RULES = [
   { id: 'lint-config-write', decision: 'warn', test: (plain) => writes(plain).some(isLintConfig), reason: "This writes to lint config from the shell. Confirm it isn't weakening a check to get green." },
   { id: 'env-read', decision: 'ask', re: /(^|[\s<|;&])(cat|less|more|head|tail|bat)\s+[^|;&]*\.env(\.(?!(?:example|sample|template)(?:\s|$))[\w-]+)?(\s|$)/, reason: 'Reading a .env file may expose secrets. Confirm first.' },
   { id: 'gh-remote', decision: 'ask', test: (plain) => GH_REMOTE.test(plain) || ghApiWrite(plain), reason: 'This changes the repo on GitHub (a merge, approval, delete, rename, settings change or API write). Confirm first.' },
+  // Added in 0.12.0. They warn for one minor version before they may ask (CLAUDE.md rule 5).
+  { id: 'discard-changes', decision: 'warn', test: discardsChanges, reason: 'This throws away uncommitted changes (checkout --, restore, switch --discard-changes, stash drop or clear). Run git stash first, or confirm with the user.' },
+  { id: 'delete-files', decision: 'warn', test: deletesFiles, reason: 'This deletes files outside build, cache and temp folders (rm -r, find -delete, or a delete call in a one-liner). Check every path, and confirm with the user before deleting source.' },
+  { id: 'pipe-to-shell', decision: 'warn', test: pipesToShell, reason: 'This runs a script straight from the internet. Download it, read it, then run it, or confirm with the user.' },
+  { id: 'hooks-off', decision: 'warn', test: turnsHooksOff, reason: "This skips, changes or removes git hooks or the agent's own settings, which can turn checks and guards off. Confirm with the user first." },
+  { id: 'credential-read', decision: 'warn', test: readsCredential, reason: 'This reads a sign-in file or prints a token (gh, git, Docker, Kubernetes, package registries, databases, Vault, 1Password, GPG, cloud CLIs, Claude Code, Codex). Let the tool that needs it read it, or ask the user.' },
 ];
 
 const GH_REMOTE = /\bgh\s+(pr\s+merge|pr\s+review\b[^|;&\n]*\s(--approve|-a)\b|repo\s+(delete|edit|rename|archive)|release\s+delete|api\b[^|;&\n]*\s(-X|--method)[\s=]*['"]?(DELETE|PUT|PATCH)\b|api\s+graphql\b[^|;&\n]*\bmutation\b)/i;
@@ -160,6 +166,182 @@ function deletesRoot(plain) {
     if (recursive && root) return true;
   }
   return false;
+}
+
+// Each command of a line, split on the shell's separators. Quoted text inside a command is kept.
+const SEGMENT = /[|;&\n()`]+/;
+const ASKS_HELP = /\s(?:--help|-h)(?=\s|$)/;
+const bare = (w) => w.replace(/["'`]/g, '');
+const wordsOf = (seg) => seg.trim().split(/\s+/).map(bare).filter(Boolean);
+// The word a command runs, after VAR=value assignments and wrappers that run the rest (sudo, env, xargs...).
+const WRAPPERS = new Set(['sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nice', 'nohup', 'time', 'xargs']);
+function commandAt(words) {
+  let wrapped = false;
+  let i = 0;
+  for (; i < words.length; i += 1) {
+    if (WRAPPERS.has(words[i])) wrapped = true;
+    else if (!/^\w+=/.test(words[i]) && !(wrapped && words[i].startsWith('-'))) break;
+  }
+  return i;
+}
+const isCommand = (word, names) => new RegExp(`^(?:\\S*/)?(?:${names})$`).test(word || '');
+
+// git commands that throw away uncommitted changes: checkout with paths (after --, or .), checkout or switch that
+// forces or discards, restore that touches the work tree (it does unless --staged comes without --worktree), and
+// stash drop or clear. reset --hard and clean -f have their own rule.
+const FORCE = String.raw`--force|-[a-zA-Z]*f[a-zA-Z]*`;
+function discardsChanges(plain) {
+  return plain.split(SEGMENT).some((seg) => {
+    const s = unquoted(seg);
+    if (ASKS_HELP.test(s)) return false;
+    if (/\bgit\s+stash\s+(?:drop|clear)\b/.test(s)) return true;
+    const sw = s.match(/\bgit\s+switch\b(.*)$/);
+    if (sw && new RegExp(String.raw`\s(?:--discard-changes|${FORCE})(?=\s|$)`).test(sw[1])) return true;
+    const co = s.match(/\bgit\s+checkout\b(.*)$/);
+    if (co && new RegExp(String.raw`\s(?:--|\.|\./|${FORCE})(?=\s|$)`).test(co[1])) return true;
+    const re = s.match(/\bgit\s+restore\b(.*)$/);
+    if (!re) return false;
+    const staged = /\s(?:--staged|-[a-zA-Z]*S[a-zA-Z]*)(?=\s|$)/.test(re[1]);
+    const worktree = /\s(?:--worktree|-[a-zA-Z]*W[a-zA-Z]*)(?=\s|$)/.test(re[1]);
+    return !staged || worktree;
+  });
+}
+
+// Build output, dependency installs, caches and temp folders: a rebuild or reinstall brings them back.
+const DISPOSABLE = new Set([
+  'node_modules', 'bower_components', 'dist', 'build', 'out', 'target', 'coverage', 'htmlcov', '.nyc_output', '.next', '.nuxt',
+  '.svelte-kit', '.turbo', '.cache', '.parcel-cache', '.vite', '.angular', '.expo', '.docusaurus', 'storybook-static', '__pycache__',
+  '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.nox', '.venv', 'venv', '.eggs', '.gradle', 'obj', '.dart_tool',
+  '.terraform', 'tmp', '.tmp', 'temp',
+]);
+const TEMP_DIR = /^(?:\/tmp|\/var\/tmp|\/private\/tmp|\$\{?TMPDIR\}?|\$\{?RUNNER_TEMP\}?)\/./;
+function disposable(word) {
+  const normal = path.posix.normalize(word);
+  if (TEMP_DIR.test(normal)) return true;
+  const parts = normal.replace(/\/\*?$/, '').split('/');
+  return parts.some((p) => DISPOSABLE.has(p) || /\.egg-info$/.test(p));
+}
+
+// rm -r on anything that isn't disposable (git rm keeps history, and / or ~ has its own rule), find with -delete or
+// -exec rm under a path that isn't disposable unless it only matches junk files, and a delete call in a python,
+// node, ruby or perl one-liner.
+function rmRecursive(words) {
+  const at = commandAt(words);
+  if (!isCommand(words[at], 'rm')) return false;
+  const args = words.slice(at + 1);
+  const end = args.indexOf('--');
+  const flags = (end < 0 ? args : args.slice(0, end)).filter((w) => w.startsWith('-'));
+  const targets = args.filter((w, i) => (end >= 0 && i > end) || !w.startsWith('-'));
+  const recursive = flags.some((f) => f === '--recursive' || (/^-[a-zA-Z]+$/.test(f) && /[rR]/.test(f)));
+  return recursive && targets.length > 0 && !targets.every(disposable);
+}
+const JUNK = /^(?:\*\.py[co]|__pycache__|\.DS_Store|Thumbs\.db|\*\.orig|\*\.rej|\*~|\*\.swp|\*\.tmp|\*\.log)$/;
+function findDeletes(words, piped) {
+  const at = commandAt(words);
+  if (!isCommand(words[at], 'find')) return false;
+  const rest = words.slice(at + 1);
+  const exec = rest.findIndex((w) => w === '-exec' || w === '-execdir' || w === '-ok');
+  if (!piped && !rest.includes('-delete') && !(exec >= 0 && isCommand(rest[exec + 1], 'rm'))) return false;
+  const starts = [];
+  for (const w of rest) {
+    if (/^[-(!]/.test(w)) break;
+    starts.push(w);
+  }
+  if ((starts.length ? starts : ['.']).every(disposable)) return false;
+  // Only junk names, and no -o or -not that would widen what goes.
+  const names = rest.flatMap((w, i) => (/^-i?name$/.test(w) ? [rest[i + 1] || ''] : []));
+  const widens = rest.some((w) => ['-o', '-or', '-not', '!'].includes(w));
+  return widens || !(names.length && names.every((n) => JUNK.test(n)));
+}
+// The script given to an interpreter's -c, -e or -p: up to its closing quote, or one word. And a heredoc fed to one.
+const ONE_LINER = /\b(?:python[\d.]*|node|deno|bun|ruby|perl)\s+(?:-[^\scep]\S*\s+)*-(?:c|e|p|-eval|-print)\s+/g;
+const HEREDOC_SCRIPT = /\b(?:python[\d.]*|node|deno|bun|ruby|perl)\b[^\n|;&]*<<-?\s*(["']?)(\w+)\1[^\n]*\n([\s\S]*?)(?:\n\s*\2\s*(?:\n|$)|$)/g;
+const DELETE_CALL = /\b(?:shutil\.)?rmtree\b|\bos\.(?:remove|unlink|rmdir|removedirs)\b|\.(?:unlink|rmdir)\(|\b(?:rm|rmdir|unlink)Sync\b|\bfs(?:\.promises)?\.(?:rm|rmdir|unlink)\b|\bFileUtils\.(?:rm|remove)|\bFile\.delete\b|\bunlink\b/;
+function script(text) {
+  const q = text[0];
+  if (q !== '"' && q !== "'") return text.split(/\s/)[0];
+  for (let i = 1; i < text.length; i += 1) {
+    if (text[i] === '\\' && q === '"') i += 1;
+    else if (text[i] === q) return text.slice(1, i);
+  }
+  return text.slice(1);
+}
+const FIND_THEN_RM = /\bfind\b([^|;&\n]*)\|\s*(?:sudo\s+)?xargs\b[^|;&\n]*\brm\b/g;
+function deletesFiles(plain) {
+  if (plain.split(SEGMENT).some((seg) => !ASKS_HELP.test(seg) && (rmRecursive(wordsOf(seg)) || findDeletes(wordsOf(seg), false)))) return true;
+  for (const m of plain.matchAll(FIND_THEN_RM)) if (findDeletes(wordsOf(`find${m[1]}`), true)) return true;
+  for (const m of plain.matchAll(ONE_LINER)) if (DELETE_CALL.test(script(plain.slice(m.index + m[0].length)))) return true;
+  for (const m of plain.matchAll(HEREDOC_SCRIPT)) if (DELETE_CALL.test(m[3])) return true;
+  return false;
+}
+
+// A download fed straight to a shell or interpreter: curl or wget piped into sh or bash (python, node, perl or ruby
+// reading the script from stdin too), bash <(curl ...), sh -c "$(curl ...)", eval "$(curl ...)", and irm ... | iex.
+const THEN_RUN = String.raw`\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:env\s+(?:\w+=\S*\s+)*)?`;
+const PIPE_TO_SHELL = [
+  new RegExp(String.raw`\b(?:curl|wget)\b[^|;&\n]*${THEN_RUN}(?:\S*/)?(?:(?:ba|z|da|k|fi)?sh|pwsh)\b`),
+  new RegExp(String.raw`\b(?:curl|wget)\b[^|;&\n]*${THEN_RUN}(?:\S*/)?(?:python[\d.]*|node|perl|ruby)(?:\s+-)?\s*(?=$|[|;&\n)])`),
+  /(?:\b(?:ba|z|da|k)?sh|\bsource|(?:^|[\s;&|])\.)\s+<\(\s*(?:curl|wget)\b/,
+  /(?:\b(?:ba|z|da|k)?sh\s+-c|\beval)\s+["']?\$\(\s*(?:curl|wget)\b/,
+  /\b(?:irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^|;&\n]*\|\s*(?:iex|Invoke-Expression)\b/i,
+];
+function pipesToShell(plain) {
+  return PIPE_TO_SHELL.some((re) => re.test(plain));
+}
+
+// Turning checks off from the shell: pointing git at another hooks folder (a repo's own .husky or .githooks is how
+// hooks get turned on, so those pass), deleting, moving or un-executing a hook in .git/hooks or .husky, and a
+// shell write, delete or move of the agent's own settings, where its hooks and permissions live.
+const AGENT_SETTINGS = /(?:^|\/)(?:\.claude\/settings(?:\.local)?\.json|\.cursor\/hooks\.json|\.codex\/(?:hooks\.json|config\.toml))$/;
+const HOOK_DIR = /^(?:\.\/)?(?:\.git\/hooks|\.husky)(?:\/|$)/;
+// Older husky's, lefthook's and pre-commit's off switches, set for a git step that runs hooks. They do what
+// --no-verify does; HUSKY=0 is already blocked by no-verify, and these can join it once they've warned for a release.
+const SKIP_VAR = String.raw`(?:HUSKY_SKIP_HOOKS=(?:1|true)|LEFTHOOK=(?:0|false)|SKIP=\S+)`;
+const HOOKED_GIT = String.raw`git\s+(?:commit|push|merge|rebase|am|cherry-pick|revert)\b`;
+const SKIPS_HOOKS = [
+  new RegExp(String.raw`(?:^|[\s;&|(])${SKIP_VAR}\s+(?:\w+=\S*\s+)*${HOOKED_GIT}`),
+  new RegExp(String.raw`\bexport\s+${SKIP_VAR}[\s\S]*\b${HOOKED_GIT}`),
+];
+function turnsHooksOff(plain) {
+  if (SKIPS_HOOKS.some((re) => re.test(plain))) return true;
+  for (const m of plain.matchAll(/\bgit\s+config\b([^|;&\n]*?)\score\.hooksPath(?:\s+(\S+))?/gi)) {
+    if (/\s--(?:get|get-all|unset|unset-all|list)\b/.test(m[1]) || m[2] === undefined) continue;
+    if (!/^["']?(?:\.\/)?(?:\.husky(?:\/_)?|\.githooks)\/?["']?$/.test(m[2])) return true;
+  }
+  if (writes(plain).some((f) => AGENT_SETTINGS.test(f))) return true;
+  return plain.split(SEGMENT).some((seg) => {
+    const words = wordsOf(seg);
+    const at = commandAt(words);
+    const args = words.slice(at + 1).filter((w) => !w.startsWith('-'));
+    if (isCommand(words[at], 'rm|unlink|mv')) return args.some((w) => HOOK_DIR.test(w) || AGENT_SETTINGS.test(w));
+    if (!isCommand(words[at], 'chmod')) return false;
+    const mode = words.slice(at + 1).find((w) => /^(?:[ugoa]*-[rwx]*x[rwx]*|0?[0-6][0-7][0-7])$/.test(w));
+    return Boolean(mode) && args.some((w) => HOOK_DIR.test(w));
+  });
+}
+
+// Credential files a CLI keeps in the home folder, and commands that print a token.
+const HOME = String.raw`(?:~|\$\{?HOME\}?|/(?:home|Users)/[^/\s]+|/root)`;
+const CREDENTIAL_PATH = String.raw`${HOME}/(?:(?:\.config/(?:gh|gcloud|op|hub)|\.kube|\.gnupg|\.azure|\.aws)(?=/|\s|$)|\.ssh(?:/(?!\S*\.pub\b|known_hosts\b|config\b|authorized_keys\b)\S|(?=\s|$))|(?:\.git-credentials|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.my\.cnf|\.vault-token|\.gem/credentials|\.cargo/credentials(?:\.toml)?|\.terraform\.d/credentials\.tfrc\.json|\.docker/config\.json|\.claude/\.credentials\.json|\.codex/auth\.json)(?![\w.-]))`;
+const CREDENTIAL_WORD = new RegExp(String.raw`^(?:[\w-]*=)?@?${CREDENTIAL_PATH}`);
+const CREDENTIAL_INPUT = new RegExp(String.raw`<\s*${CREDENTIAL_PATH}`);
+const READERS = 'cat|tac|less|more|head|tail|bat|batcat|strings|xxd|od|hexdump|base64|grep|egrep|rg|awk|sed|cut|sort|diff|nl|jq|yq|cp|scp|rsync|tar|zip|curl|wget|openssl|gpg';
+// Commands that print a stored token or password to the screen, where the agent reads it.
+const PRINTS_TOKEN = [
+  /\bgh\s+auth\s+(?:token\b|status\b[^|;&\n]*\s(?:--show-token|-t)(?=\s|$))/,
+  /\bgit\s+credential\s+fill\b/,
+  /\bgcloud\s+auth\s+(?:application-default\s+)?print-(?:access|identity)-token\b/,
+  /\baz\s+account\s+get-access-token\b/,
+  /\bsecurity\s+find-(?:generic|internet)-password\b[^|;&\n]*\s-[a-zA-Z]*w/,
+];
+function readsCredential(plain) {
+  if (PRINTS_TOKEN.some((re) => re.test(plain))) return true;
+  return plain.split(SEGMENT).some((seg) => {
+    if (CREDENTIAL_INPUT.test(bare(seg))) return true;
+    const words = wordsOf(seg);
+    const at = commandAt(words);
+    return isCommand(words[at], READERS) && words.slice(at + 1).some((w) => CREDENTIAL_WORD.test(w));
+  });
 }
 
 // Shell steps that move, rename, delete or rewrite files in place.

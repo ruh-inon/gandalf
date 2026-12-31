@@ -6,7 +6,7 @@
     {
       "name": "gandalf",
       "description": "Project workflow: scope, grill, design, ADRs, tickets, security, review, gap/standards checks, QA, deploy, retros, updates.",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "source": "./",
       "dependencies": ["superpowers"]
     },
@@ -16,8 +16,8 @@
       "source": {
         "source": "github",
         "repo": "obra/superpowers",
-        "ref": "v7.0.2",
-        "sha": "22f0b463e7a5e579904dd6211a520321035526f7"
+        "ref": "v7.1.0",
+        "sha": "522986dabe61efd8bee711a6ffe30df679cf6195"
       }
     }
   ]
