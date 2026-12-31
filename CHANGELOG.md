@@ -4,6 +4,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 A release that changes what `setup-project` writes into your repo has a **Per-repo refresh** section. Run `setup-project` again in each repo to pick it up.
 
+## [0.12.1] - 2026-12-31
+
+Fixes from `/doctor prompt-audit`, run on v0.12.0 after it was tagged, with `claude --plugin-dir .` so it read this copy: wording that had drifted from the code, the tests or another skill. No hook, test or setup output changes. A live check of the usage log on the same release logged a skill load and a shell pass with no command, path or prompt in either line.
+
+### Fixed
+
+- The reviewer agents (`standards-reviewer`, `security-reviewer`, `java-spring-hexagonal-reviewer`) read `memory-bank/standards.md` and the project's other rules from the diff's base, as `code-review` already did. Before, a PR that loosened the standards could be reviewed against its own looser copy.
+- `deploy-check` no longer says light mode is fine for commits made after the reviewed one. They're reviewed in the mode `code-review/review-modes.md` picks, which keeps auth, payments, data, migrations, config and CI out of light mode.
+- `adr` links an ADR kept in the repo's own format from its decision item, not from the decisions table that ADR 0005 replaced.
+- CLAUDE.md, CONTRIBUTING.md and the PR template now match what the tests check:
+  - Adding a skill also means `GUIDE.md` every time, the README skill count, a routing case in `evals/` for a skill the model can load, and `npm run index`.
+  - The Per-repo refresh trigger covers every file next to `setup-project`'s `SKILL.md`, including `forge-guards.md`, `ci-checks.yml` and `dependency-cooldown.md`.
+  - A shell rule's `ask` becomes a deny in Codex. Only the edit rules declare their own fallback.
+  - The usage log line also holds the tool, a session hash and skill names. It still never holds a command, path, file content, prompt or skill arguments.
+  - The prompt audit runs from `claude --plugin-dir .`, or it audits the installed copy instead.
+  - `npm test` runs every suite, and `npm run check` checks the generated files are current rather than rebuilding them.
+
+### Known limits
+
+- Not changed, waiting on a maintainer's call: the audit suggests "Say your plan in a sentence before a multi-file change" in place of "Plan before multi-file changes" in `hooks/rules.md`, and an exception to ask-first for small reversible choices in `grill` (a test keeps that rule on purpose). Four skill descriptions (`deploy-check`, `java-spring-hexagonal-review`, `qa-test-plan`, `tickets`) put "Use when" late enough that a shortened skill list cuts it; moving it changes routing, so it waits for the routing evals.
+- The superpowers session-start text is still shouted. That's upstream.
+
 ## [0.12.0] - 2026-12-31
 
 The guards catch more of what goes wrong in real sessions, and a pilot can now count what they do. This release takes the good parts of a December 2026 scan of open-source agent guards (cc-safety-net, destructive_command_guard, claude-guardrails, flow-next, trailofbits' config, superpowers 7.1.0). A probe of 41 risky commands had 23 passing `guard-bash` unseen; all 23 now warn in Claude Code and Codex.
